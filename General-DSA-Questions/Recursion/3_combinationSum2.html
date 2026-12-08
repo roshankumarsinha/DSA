@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Combination Sum II</title>
+<meta name="claude:search" content="An interactive step-through of the Combination Sum II backtracking problem in C++. You choose the for-loop or pick / not-pick approach, edit the candidates and target, and step through sorting, duplicate skipping, the call stack and the recursion tree. It looks like a debugger beside a hand-drawn call tree. Also known as a backtracking visualizer or LeetCode 40 walkthrough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;600;700&display=swap">
+<style>
+/* VOICE: a calm study tool, precise like a debugger, friendly like a tutor.
+   IDEA: a debugger session printed on paper: listing, call stack, and the call tree drawn by hand.
+   PICTURE: the live recursion tree and the stack moving together, returns drawn as arrows going up.
+   COLOUR and TYPE: stone ground, black ink, brick for "running" and "returning", white panels; Schibsted Grotesk + JetBrains Mono.
+   LAYOUT: title and inputs, then the stepper as one block: controls, narration, code beside stack, tree full width. */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--pan:light-dark(#fff,#211e1b);--ink:light-dark(#141210,#eeeae4);--mut:light-dark(#5c5751,#aaa39a);--line:light-dark(#cdc8c0,#3b3632);--brick:light-dark(#c8371e,#ff6b4f);--onb:light-dark(#fff,#1b0f0b);--soft:light-dark(#f8e1da,#3c211a);--stk:light-dark(#efece7,#2a2622);--ok:light-dark(#1c6b44,#62cc98);--no:light-dark(#8d877f,#857e76)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.2vw,44px) max(4vw,16px);max-width:1320px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--mut)}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brick);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding-bottom:12px}
+.crumb{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.lede{margin:0 0 18px;max-width:72ch;font-size:17px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.tab{padding:9px 14px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:15px;min-height:40px;display:inline-flex;align-items:center;background:var(--pan)}
+.tab:hover{border-color:var(--ink)}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.inp{display:flex;flex-wrap:wrap;align-items:end;gap:10px 12px}
+.fld{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut)}
+.fld input{font:16px "JetBrains Mono",monospace;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--pan);color:var(--ink);height:44px}
+.fld input.wide{width:min(260px,70vw)}.fld input.num{width:96px}
+.run{height:44px;padding:0 20px;border-radius:8px;border:0;background:var(--brick);color:var(--onb);font-weight:600;cursor:pointer}
+.pre{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.pl{font-size:13px;color:var(--mut)}
+.chip{height:36px;padding:0 12px;border:1px dashed var(--line);border-radius:8px;background:transparent;cursor:pointer;font:13px "JetBrains Mono",monospace}
+.chip:hover{border-color:var(--ink)}
+.err{color:var(--brick);font-size:14px;margin:8px 0 0;min-height:1.2em}
+</style>
+<header class="band top">
+<p class="crumb">General DSA questions · Recursion · <span class="mono">3_combinationSum2.cpp</span></p>
+<h1>Combination Sum II, step by step</h1>
+<p class="lede">Numbers may repeat in the input, each one can be used once, and no combination may appear twice. Step through both approaches and watch where the duplicate-skipping happens.</p>
+<nav id="tabs" class="tabs" aria-label="Approaches"></nav>
+<form id="inp" class="inp" novalidate></form>
+<p id="err" class="err" role="alert"></p>
+</header>
+<style>
+.stage{padding-top:0}
+.dock{background:var(--bg);padding-bottom:4px;margin-bottom:12px}
+@media(min-width:820px){.dock{position:sticky;top:0;z-index:3}}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0}
+.ctrl button,.ctrl select{height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--pan);cursor:pointer}
+.ctrl button:hover{border-color:var(--ink)}
+.ctrl #next,.ctrl #play{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.ctrl input[type=range]{flex:1;min-width:140px;accent-color:var(--brick)}
+#cnt{font:14px "JetBrains Mono",monospace;color:var(--mut);min-width:84px;text-align:right}
+.desc{background:var(--pan);border:1px solid var(--line);border-left:5px solid var(--ink);border-radius:0;padding:14px 18px;font-size:17px;line-height:1.55;min-height:64px;margin:4px 0 0}
+.desc.ret,.desc.back{border-left-color:var(--brick)}
+.desc.call{border-left-color:var(--ink)}
+.desc b{font-weight:700}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.pane{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px 0 10px}
+.pane h2{padding:0 16px}
+.code{font:13px/1.75 "JetBrains Mono",monospace;overflow-x:auto}
+.cl{white-space:pre;padding:0 16px 0 0;border-left:4px solid transparent;color:var(--mut)}
+.cl .no{display:inline-block;width:3.2em;text-align:right;padding-right:1.2em;color:var(--line);user-select:none}
+.cl.cur{background:var(--soft);border-left-color:var(--brick);color:var(--ink)}
+.cl.rtl{background:var(--brick);border-left-color:var(--brick);color:var(--onb)}
+.cl.rtl .no{color:var(--onb)}
+.cl.pz{background:var(--stk);border-left-color:var(--no);color:var(--ink)}
+.note{font-size:13px;color:var(--mut);margin:10px 16px 0}
+.side{display:flex;flex-direction:column;gap:16px}
+.side .pane{padding:14px 16px}.side .pane h2{padding:0;display:flex;justify-content:space-between}
+.fr{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:6px;background:var(--stk)}
+.fr.on{background:var(--pan);border:2px solid var(--brick)}
+.fr.going{border-style:dashed}
+.fr.base{background:transparent;border-style:dotted}
+.sig{font:13px "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.vars{display:flex;flex-wrap:wrap;gap:4px 12px;font:12.5px "JetBrains Mono",monospace;margin-top:3px}
+.st{font-size:12.5px;color:var(--mut);margin-top:2px}
+.shr{display:flex;justify-content:space-between;gap:10px;font:14px "JetBrains Mono",monospace;padding:3px 0}
+.shr span{color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.oc{font:13px "JetBrains Mono",monospace;padding:5px 9px;border:1px solid var(--line);border-radius:6px;white-space:nowrap}
+.oc.new{background:var(--ok);border-color:var(--ok);color:var(--pan)}
+.empty{font-size:14px;color:var(--mut)}
+</style>
+<main class="band stage">
+<div class="dock">
+<div class="ctrl" role="toolbar" aria-label="Step controls">
+<button id="reset" type="button" aria-label="Back to start">Start</button>
+<button id="prev" type="button">Prev</button>
+<button id="next" type="button">Next</button>
+<button id="play" type="button" aria-pressed="false">Play</button>
+<button id="jret" type="button">Next return</button>
+<select id="speed" aria-label="Play speed"><option value="1700">Slow</option><option value="1000" selected>Normal</option><option value="450">Fast</option></select>
+<input id="slider" type="range" min="0" max="1" value="0" step="1" aria-label="Step">
+<span id="cnt"></span>
+</div>
+<div id="desc" class="desc" aria-live="polite"></div>
+</div>
+<div class="grid">
+<section class="pane"><h2>Code · pale brick runs now, solid brick is returning, gray lines are where paused frames wait</h2><div id="code" class="code"></div><p id="codenote" class="note" hidden></p></section>
+<div class="side">
+<section class="pane"><h2><span>Call stack, newest on top</span><span id="depth"></span></h2><div id="stack"></div></section>
+<section class="pane" id="shw"><h2>Shared by every frame (passed by reference)</h2><div id="shared"></div></section>
+<section class="pane"><h2 id="outT">Output</h2><div id="out" class="chips"></div></section>
+</div>
+</div>
+<style>
+.treebox{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px 0 6px}
+.th{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:0 16px}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut)}
+.lg i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1.5px solid var(--line)}
+.lg .a{background:var(--brick);border-color:var(--brick)}.lg .s{background:var(--pan);border:2px solid var(--ink)}.lg .d{background:var(--stk)}.lg .g{border-style:dashed}.lg .r{border:0;height:3px;width:18px;background:var(--brick);vertical-align:3px}
+#treewrap{padding:6px 0 10px}
+#tree{display:block}
+.ed{stroke:var(--line);stroke-width:1.5}.ed.un{opacity:.35}.ed.gh{stroke-dasharray:4 4}
+.el{font:11.5px "JetBrains Mono",monospace;fill:var(--mut);text-anchor:middle;paint-order:stroke;stroke:var(--pan);stroke-width:5px}
+.nd rect{fill:var(--stk);stroke:var(--line);stroke-width:1.2}
+.nd text{text-anchor:middle;font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.nd .t1{font-size:12px;font-weight:600}.nd .t2{font-size:11.5px;fill:var(--mut)}
+.nd.un rect{fill:none;stroke-dasharray:3 4;opacity:.45}
+.nd.stack rect{fill:var(--pan);stroke:var(--ink);stroke-width:2}
+.nd.active rect{fill:var(--brick);stroke:var(--brick)}.nd.active text{fill:var(--onb)}
+.nd.done text{fill:var(--mut)}.nd.done .t1{font-weight:400}
+.nd.ghost rect{fill:none;stroke-dasharray:4 3}.nd.ghost text{fill:var(--no)}
+.nd.ok rect{stroke:var(--ok);stroke-width:2.4}.nd.ok .t2{fill:var(--ok);font-weight:600}
+.nd.active.ok .t2{fill:var(--onb)}
+.rt{fill:none;stroke:var(--brick);stroke-width:3}.ahp{fill:var(--brick)}
+.rl{font:600 12px "JetBrains Mono",monospace;fill:var(--brick);paint-order:stroke;stroke:var(--pan);stroke-width:5px}
+.notes{margin-top:22px;max-width:78ch}.notes h2{font-size:15px;color:var(--ink)}
+.notes ul{margin:0;padding-left:1.2em}.notes li{margin:0 0 6px}
+</style>
+<section class="treebox">
+<div class="th"><h2>Recursion tree</h2>
+<div class="lg"><span><i class="a"></i>running</span><span><i class="s"></i>on the stack, paused</span><span><i class="d"></i>returned</span><span><i class="g"></i>skipped or never called</span><span><i class="r"></i>return going up</span></div></div>
+<div id="treewrap" class="scroll"><svg id="tree" role="img" aria-label="Recursion tree for the current step"></svg></div>
+</section>
+<section class="notes"><h2>What to notice in this approach</h2><ul id="notes"></ul></section>
+</main>
+<script>// Pure part: code prep, tracer, tree layout. Works in browser and Node.
+var RV = (function () {
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const F = a => '[' + a.join(',') + ']';
+  const B = a => '{' + a.join(',') + '}';
+
+  function prep(src) {
+    const lines = [], tags = {};
+    src.replace(/^\n+/, '').replace(/\s+$/, '').split('\n').forEach((l, i) => {
+      const m = l.match(/@([\w,]+)$/);
+      if (m) { m[1].split(',').forEach(t => tags[t] = i); l = l.slice(0, m.index).replace(/\s+$/, ''); }
+      lines.push(l);
+    });
+    return { lines, tags };
+  }
+
+  class Big extends Error {}
+
+  class Tracer {
+    constructor(code, base) {
+      Object.assign(this, { tags: code.tags, base, nodes: [], frames: [], ns: {}, nv: {}, nm: {}, out: [], steps: [], ret: null, watch: null });
+    }
+    ln(t) {
+      if (t == null) return -1;
+      const v = this.tags[t];
+      if (v == null) throw new Error('unknown code tag ' + t);
+      return v;
+    }
+    top() { return this.frames[this.frames.length - 1]; }
+    snap(t, desc, kind) {
+      if (this.steps.length > 2400) throw new Big();
+      const ln = this.ln(t), top = this.top();
+      if (top && ln >= 0) top.line = ln;
+      this.steps.push({
+        line: ln, desc, kind: kind || '',
+        frames: this.frames.map(f => ({ id: f.id, title: f.title, line: f.line, vars: Object.assign({}, f.vars) })),
+        ns: Object.assign({}, this.ns), nv: Object.assign({}, this.nv), nm: Object.assign({}, this.nm),
+        sh: this.watch ? this.watch() : null, out: this.out.slice(), ret: this.ret
+      });
+      this.ret = null;
+    }
+    step(t, d) { this.snap(t, d); }
+    v(k, val) { const f = this.top(); if (f) f.vars[k] = val; }
+    add(o, ghost) {
+      if (this.nodes.length >= 200) throw new Big();
+      const p = this.top(), id = this.nodes.length;
+      this.nodes.push({ id, p: p ? p.id : null, top: o.top, bot: o.bot || '', edge: o.edge || '', kids: [], ghost: !!ghost, rv: null });
+      if (p) this.nodes[p.id].kids.push(id);
+      return id;
+    }
+    call(o) {
+      const p = this.top(), id = this.add(o);
+      if (p) this.ns[p.id] = 'stack';
+      this.frames.push({ id, title: o.title, vars: o.vars || {}, line: 0 });
+      this.ns[id] = 'active';
+      this.snap('fn', o.desc, 'call');
+      return id;
+    }
+    ghost(edge, top, t, desc) {
+      const id = this.add({ top, edge }, true);
+      this.ns[id] = 'ghost';
+      this.snap(t, desc);
+    }
+    isLeaf() { const f = this.top(); return !this.nodes[f.id].kids.some(k => !this.nodes[k].ghost); }
+    // disp: text appended in the tree node; mark: 'ok' | 'no'; rv: text on the return arrow
+    retn(t, desc, disp, mark, rv) {
+      const f = this.top();
+      if (disp != null) this.nv[f.id] = disp;
+      if (mark) this.nm[f.id] = mark;
+      if (rv != null) this.nodes[f.id].rv = rv;
+      this.snap(t, desc, 'ret');
+      this.frames.pop();
+      this.ns[f.id] = 'done';
+      const p = this.top();
+      if (p) { this.ns[p.id] = 'active'; this.ret = [f.id, p.id]; }
+    }
+    back(t, d) { this.snap(t, d, 'back'); }
+    end(t, d) { this.snap(t, d, 'end'); }
+  }
+
+  const ROW = 80, NH = 44;
+  function layout(nodes, nv, nm) {
+    const G = 14; let cur = 0, maxD = 0;
+    const W = n => {
+      const bot = n.bot + (nv[n.id] ? ' ' + nv[n.id] : '') + (nm[n.id] ? ' ✓' : '');
+      return Math.max(58, Math.max(n.top.length, bot.length) * 7.3 + 22);
+    };
+    const go = (id, d) => {
+      const n = nodes[id]; n.d = d; n.w = W(n); maxD = Math.max(maxD, d);
+      if (!n.kids.length) { n.x = cur + n.w / 2; cur += n.w + G; }
+      else {
+        n.kids.forEach(k => go(k, d + 1));
+        n.x = (nodes[n.kids[0]].x + nodes[n.kids[n.kids.length - 1]].x) / 2;
+      }
+    };
+    if (nodes.length) go(0, 0);
+    return { W: Math.max(cur - G, 0), H: (maxD + 1) * ROW + 12 };
+  }
+
+  function parseArr(str, spec) {
+    const parts = String(str).split(/[\s,]+/).filter(Boolean);
+    if (!parts.length) return { err: 'Enter at least one number.' };
+    if (parts.length > spec.maxLen) return { err: `Use at most ${spec.maxLen} numbers so the tree stays readable.` };
+    const a = [];
+    for (const p of parts) {
+      if (!/^-?\d+$/.test(p)) return { err: `"${p}" isn't a whole number.` };
+      const v = +p;
+      if (v < spec.min || v > spec.max) return { err: `Numbers must be between ${spec.min} and ${spec.max}.` };
+      a.push(v);
+    }
+    if (spec.distinct && new Set(a).size != a.length) return { err: 'This problem expects distinct numbers. Remove the repeats.' };
+    return { val: a };
+  }
+  function parseInt_(str, spec) {
+    if (!/^-?\d+$/.test(String(str).trim())) return { err: `${spec.label} must be a whole number.` };
+    const v = +str;
+    if (v < spec.min || v > spec.max) return { err: `${spec.label} must be between ${spec.min} and ${spec.max}.` };
+    return { val: v };
+  }
+
+  function trace(ap, vals) {
+    const code = prep(ap.code);
+    const T = new Tracer(code, ap.base || 'main()');
+    ap.run(T, vals);
+    return { T, code };
+  }
+
+  return { esc, F, B, prep, Tracer, Big, layout, parseArr, parseInt: parseInt_, trace, ROW, NH };
+})();
+if (typeof module !== 'undefined') module.exports = RV;
+</script>
+<script>// META {"title":"Combination Sum II","file":"3_combinationSum2.cpp","h1":"Combination Sum II, step by step","lede":"Numbers may repeat in the input, each one can be used once, and no combination may appear twice. Step through both approaches and watch where the duplicate-skipping happens.","search":"An interactive step-through of the Combination Sum II backtracking problem in C++. You choose the for-loop or pick / not-pick approach, edit the candidates and target, and step through sorting, duplicate skipping, the call stack and the recursion tree. It looks like a debugger beside a hand-drawn call tree. Also known as a backtracking visualizer or LeetCode 40 walkthrough."}
+window.PAGE = (function () {
+  const { F } = RV;
+  const inputs = [
+    { k: 'arr', label: 'candidates', type: 'arr', def: '10,1,2,7,6,1,5', maxLen: 7, min: 1, max: 40 },
+    { k: 'target', label: 'target', type: 'int', def: 8, min: 1, max: 30 }
+  ];
+  const presets = [
+    { label: '[10,1,2,7,6,1,5] t=8', vals: { arr: '10,1,2,7,6,1,5', target: 8 } },
+    { label: '[1,1,2] t=4', vals: { arr: '1,1,2', target: 4 } },
+    { label: '[2,5,2,1,2] t=5', vals: { arr: '2,5,2,1,2', target: 5 } }
+  ];
+
+  const loop = {
+    id: 'for-loop', name: 'Approach 1: for-loop + skip duplicates', outLabel: 'result', base: 'combinationSum2()', inputs, presets,
+    code: `
+void solve(vector<int>& candidates, int target, int index,@fn
+           vector<int>& current, vector<vector<int>>& result) {
+    if (target == 0) {@base
+        result.push_back(current);@add
+        return;@ret
+    }
+    for (int i = index; i < candidates.size(); i++) {@loop
+        // Skip duplicates at the same recursion level
+        if (i > index && candidates[i] == candidates[i - 1]) {@dup
+            continue;
+        }
+        if (candidates[i] <= target) {@if
+            current.push_back(candidates[i]);@push
+            solve(candidates, target - candidates[i], i + 1, current, result);@call
+            current.pop_back();@pop
+        }
+    }
+}@end
+vector<vector<int>> combinationSum2(vector<int>& candidates, int target) {
+    vector<vector<int>> result;
+    vector<int> current;
+    sort(candidates.begin(), candidates.end());@sort
+    solve(candidates, target, 0, current, result);@start
+    return result;@done
+}`,
+    notes: [
+      'Sorting puts equal numbers next to each other. Without it, <code>candidates[i] == candidates[i-1]</code> couldn’t spot repeats.',
+      'Dashed nodes are duplicates skipped by <code>continue</code>. They are skipped only when <code>i > index</code>, meaning a number of the same value was already tried <b>in this same frame</b>.',
+      'A child frame starts at index = i + 1, so for that child i == index and the first copy is allowed. That is how [1,1,6] still works.',
+      'The recursive call passes <code>i + 1</code>, so each element is used at most once. Combination Sum I passes <code>i</code> instead.'
+    ],
+    run(T, { arr: raw, target }) {
+      const arr = raw.slice().sort((a, b) => a - b), n = arr.length, cur = [];
+      T.watch = () => ({ candidates: F(arr), current: F(cur) });
+      T.step('sort', `Sort first, so duplicates sit side by side: ${F(raw)} → <b>${F(arr)}</b>.`);
+      T.step('start', `Call solve with target = ${target} and index = 0.`);
+      const solve = (t, index, edge) => {
+        T.call({ top: `t=${t} idx=${index}`, bot: F(cur), edge, title: `solve(target=${t}, index=${index})`, vars: { i: '–' }, desc: `<b>Call</b> solve(target=${t}, index=${index}). current = ${F(cur)}` });
+        if (t == 0) {
+          T.step('base', `target == 0: <b>yes</b>! current adds up exactly.`);
+          T.out.push(F(cur));
+          T.step('add', `Save <b>${F(cur)}</b> into result.`);
+          T.retn('ret', `<b>return</b>.`, null, 'ok');
+          return;
+        }
+        T.step('base', `target == 0? No, ${t} is still needed.`);
+        for (let i = index; ; i++) {
+          T.v('i', i);
+          if (i >= n) { T.step('loop', `${i == index ? `Loop starts at i = ${i}.` : `i++ makes i = ${i}.`} ${i} < ${n}? <b>No</b>, the loop ends.`); break; }
+          T.step('loop', i == index ? `Loop starts at i = index = ${i}. Enter the body.` : `i++ makes i = ${i} (this frame’s own i).`);
+          const c = arr[i];
+          if (i > index && c == arr[i - 1]) {
+            T.ghost(`i=${i}: ${c}`, 'dup skipped', 'dup', `i = ${i} > index = ${index}, and candidates[${i}] == candidates[${i - 1}] == ${c}. This frame already tried a ${c}, so <b>skip it</b> (continue).`);
+            continue;
+          }
+          if (c > t) { T.step('if', `candidates[${i}] = ${c} > target ${t}. Too big, so it isn’t used.`); continue; }
+          T.step('if', `candidates[${i}] = ${c} is not a duplicate at this level, and ${c} ≤ ${t}. Use it.`);
+          cur.push(c);
+          T.step('push', `Pick ${c}. current = ${F(cur)}`);
+          T.step('call', `Go <b>down</b> with target ${t} − ${c} = ${t - c} and index = i + 1 = ${i + 1}. This element can’t be reused.`);
+          solve(t - c, i + 1, `+${c}`);
+          T.back('call', `<b>Back in solve(target=${t})</b>. Its own i is still ${i}. Next: pop_back().`);
+          cur.pop();
+          T.step('pop', `<b>Backtrack</b>: remove ${c}. current = ${F(cur)}`);
+        }
+        T.retn('end', `Loop is over, closing brace means an implicit <b>return</b>.`, null, T.isLeaf() ? 'no' : null);
+      };
+      solve(target, 0, '');
+      T.end('done', `combinationSum2 returns ${T.out.length ? T.out.join(' ') : 'an empty list'}.`);
+    }
+  };
+
+  const pick = {
+    id: 'pick-not-pick', name: 'Approach 2: pick / not pick', outLabel: 'ans', base: 'combinationSum2()', inputs, presets,
+    code: `
+void solve(int ind, int target, vector<int>& arr,@fn
+           vector<vector<int>>& ans, vector<int>& ds) {
+    if (ind == arr.size()) {@base
+        if (target == 0) {@chk
+            ans.push_back(ds);@add
+        }
+        return;@ret
+    }
+    // PICK: include current element if it doesn't exceed target
+    if (arr[ind] <= target) {@if
+        ds.push_back(arr[ind]);@push
+        solve(ind + 1, target - arr[ind], arr, ans, ds);  // move to next index@c1
+        ds.pop_back();  // backtrack@pop
+    }
+    // NOT-PICK: skip all duplicates of current element
+    int nextInd = ind + 1;@nx
+    while (nextInd < arr.size() && arr[nextInd] == arr[ind]) {@wh
+        nextInd++;
+    }
+    solve(nextInd, target, arr, ans, ds);@c2
+}@end
+vector<vector<int>> combinationSum2(vector<int>& candidates, int target) {
+    vector<vector<int>> ans;
+    vector<int> ds;
+    sort(candidates.begin(), candidates.end());@sort
+    solve(0, target, candidates, ans, ds);@start
+    return ans;@done
+}`,
+    notes: [
+      'Pick moves to ind + 1 because each element is used once. The next copy of the same value can still be picked, which gives [1,1,6].',
+      'Not pick jumps past <b>every</b> copy of the value (the while loop). Saying no to one 1 means saying no to all the 1s, so [1,…] can’t be built twice.',
+      'The base case is still <code>ind == arr.size()</code>, so a path whose target already hit 0 keeps saying not pick until the end.',
+      'Edges named "not pick → i=k" show where nextInd landed after the skip.'
+    ],
+    run(T, { arr: raw, target }) {
+      const arr = raw.slice().sort((a, b) => a - b), n = arr.length, ds = [];
+      T.watch = () => ({ arr: F(arr), ds: F(ds) });
+      T.step('sort', `Sort first: ${F(raw)} → <b>${F(arr)}</b>.`);
+      T.step('start', `Call solve with ind = 0 and target = ${target}.`);
+      const solve = (ind, t, edge) => {
+        T.call({ top: `i=${ind} t=${t}`, bot: F(ds), edge, title: `solve(ind=${ind}, target=${t})`, desc: `<b>Call</b> solve(ind=${ind}, target=${t}). ds = ${F(ds)}` });
+        if (ind == n) {
+          T.step('base', `ind == arr.size()? ${ind} == ${n}: <b>yes</b>.`);
+          if (t == 0) { T.step('chk', `target == 0: <b>yes</b>!`); T.out.push(F(ds)); T.step('add', `Save <b>${F(ds)}</b> into ans.`); T.retn('ret', `<b>return</b>.`, null, 'ok'); }
+          else { T.step('chk', `target == 0? No, ${t} is left.`); T.retn('ret', `Dead end. <b>return</b>.`, null, 'no'); }
+          return;
+        }
+        T.step('base', `ind == arr.size()? ${ind} == ${n}: no.`);
+        const c = arr[ind];
+        if (c <= t) {
+          T.step('if', `arr[${ind}] = ${c} ≤ target ${t}, so pick is allowed.`);
+          ds.push(c);
+          T.step('push', `<b>Pick</b> ${c}. ds = ${F(ds)}`);
+          T.step('c1', `Go <b>down</b> with ind = ${ind + 1} and target = ${t - c}.`);
+          solve(ind + 1, t - c, `pick ${c}`);
+          T.back('c1', `<b>Back in solve(ind=${ind}, target=${t})</b>. Next: pop_back().`);
+          ds.pop();
+          T.step('pop', `<b>Backtrack</b>: remove ${c}. ds = ${F(ds)}`);
+        } else T.step('if', `arr[${ind}] = ${c} > target ${t}, so pick is skipped.`);
+        let nx = ind + 1;
+        T.v('nextInd', nx);
+        T.step('nx', `Not pick: start with nextInd = ${nx}.`);
+        while (nx < n && arr[nx] == c) nx++;
+        T.v('nextInd', nx);
+        T.step('wh', nx == ind + 1 ? `arr[${ind + 1}] isn’t another ${c}, so nextInd stays ${nx}.` : `Skip every other ${c}: nextInd moves to <b>${nx}</b>.`);
+        T.step('c2', `Go <b>down</b> with ind = ${nx}. No ${c} will be added on this path.`);
+        solve(nx, t, `not pick → i=${nx}`);
+        T.back('c2', `<b>Back in solve(ind=${ind}, target=${t})</b>. Both choices are done.`);
+        T.retn('end', `Closing brace means an implicit <b>return</b>.`);
+      };
+      solve(0, target, '');
+      T.end('done', `combinationSum2 returns ${T.out.length ? T.out.join(' ') : 'an empty list'}.`);
+    }
+  };
+
+  return { approaches: [loop, pick] };
+})();
+</script>
+<script>{
+  const P = window.PAGE, { esc, layout, parseArr, parseInt: pInt, trace, Big, ROW, NH } = RV;
+  const $ = id => document.getElementById(id);
+  const vals = {};
+  let ap = null, TR = null, lines = [], k = 0, timer = null, size = null;
+
+  const Y = d => 8 + d * ROW;
+
+  function tabs() {
+    $('tabs').innerHTML = P.approaches.map(a => `<a href="#${a.id}" class="tab" data-id="${a.id}">${esc(a.name)}</a>`).join('');
+  }
+
+  function form() {
+    const v = vals[ap.id];
+    $('inp').innerHTML = ap.inputs.map(s => `<label class="fld"><span>${esc(s.label)}</span><input id="f_${s.k}" name="${s.k}" ${s.type == 'int' ? 'inputmode="numeric"' : ''} value="${esc(v[s.k])}" autocomplete="off" spellcheck="false" class="${s.type == 'arr' ? 'wide' : 'num'}"></label>`).join('')
+      + `<button type="submit" class="run">Run</button>`
+      + (ap.presets && ap.presets.length ? `<span class="pre"><span class="pl">Try</span>${ap.presets.map((p, i) => `<button type="button" class="chip" data-p="${i}">${esc(p.label)}</button>`).join('')}</span>` : '');
+    $('err').textContent = '';
+  }
+
+  function readForm() {
+    const out = {}, raw = {};
+    for (const s of ap.inputs) {
+      const str = $('f_' + s.k).value;
+      raw[s.k] = str;
+      const r = s.type == 'arr' ? parseArr(str, s) : pInt(str, s);
+      if (r.err) return { err: r.err, field: s.k };
+      out[s.k] = r.val;
+    }
+    return { val: out, raw };
+  }
+
+  function load(parsed) {
+    try {
+      const { T, code } = trace(ap, parsed);
+      TR = T;
+      const last = T.steps[T.steps.length - 1];
+      size = layout(T.nodes, last.nv, last.nm);
+      $('code').innerHTML = code.lines.map((l, i) => `<div class="cl"><span class="no">${i + 1}</span>${esc(l) || ' '}</div>`).join('');
+      lines = [...$('code').children];
+      $('codenote').textContent = ap.codeNote || '';
+      $('codenote').hidden = !ap.codeNote;
+      $('outT').textContent = ap.outLabel || 'Output';
+      $('notes').innerHTML = (ap.notes || []).map(n => `<li>${n}</li>`).join('');
+      $('slider').max = T.steps.length - 1;
+      $('err').textContent = '';
+      stop(); go(0);
+      return true;
+    } catch (e) {
+      if (e instanceof Big) { $('err').textContent = "That input makes too many calls to follow step by step. Try fewer numbers or a smaller target."; return false; }
+      throw e;
+    }
+  }
+
+  function pick(id) {
+    ap = P.approaches.find(a => a.id == id) || P.approaches[0];
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.id == ap.id));
+    if (!vals[ap.id]) { vals[ap.id] = {}; ap.inputs.forEach(s => vals[ap.id][s.k] = s.def); }
+    form();
+    const r = readForm();
+    if (r.err) { $('err').textContent = r.err; return; }
+    load(r.val);
+  }
+
+  function drawTree(s) {
+    const wrap = $('treewrap'), svg = $('tree');
+    const off = Math.max(16, (wrap.clientWidth - size.W) / 2), W = Math.max(size.W + 32, wrap.clientWidth);
+    svg.setAttribute('width', W); svg.setAttribute('height', size.H);
+    svg.setAttribute('viewBox', `0 0 ${W} ${size.H}`);
+    const N = TR.nodes; let h = '';
+    for (const n of N) {
+      if (n.p == null) continue;
+      const p = N[n.p], vis = s.ns[n.id];
+      const x1 = p.x + off, y1 = Y(p.d) + NH, x2 = n.x + off, y2 = Y(n.d);
+      h += `<line class="ed${vis ? '' : ' un'}${n.ghost ? ' gh' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      if (n.edge && vis) h += `<text class="el" x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 + 4}">${esc(n.edge)}</text>`;
+    }
+    for (const n of N) {
+      const st = s.ns[n.id] || 'un', x = n.x + off - n.w / 2, y = Y(n.d), m = s.nm[n.id];
+      const bot = st == 'un' ? '' : n.bot + (s.nv[n.id] ? ' ' + s.nv[n.id] : '') + (m == 'ok' ? ' ✓' : m == 'no' ? ' ✗' : '');
+      h += `<g class="nd ${st}${m ? ' ' + m : ''}" data-id="${n.id}"><rect x="${x}" y="${y}" width="${n.w}" height="${NH}" rx="6"/>`
+        + `<text class="t1" x="${n.x + off}" y="${y + (bot ? 18 : 27)}">${st == 'un' ? '' : esc(n.top)}</text>`
+        + (bot ? `<text class="t2" x="${n.x + off}" y="${y + 35}">${esc(bot)}</text>` : '') + `</g>`;
+    }
+    if (s.ret) {
+      const c = N[s.ret[0]], p = N[s.ret[1]];
+      const x1 = c.x + off, y1 = Y(c.d) - 3, x2 = p.x + off, y2 = Y(p.d) + NH + 3;
+      const dx = x1 == x2 ? 34 : (x1 - x2) * 0.25 + (x1 > x2 ? 22 : -22);
+      const cx = (x1 + x2) / 2 + dx, cy = (y1 + y2) / 2;
+      h += `<path class="rt" d="M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}" marker-end="url(#ah)"/>`;
+      h += `<text class="rl" x="${cx + (dx > 0 ? 6 : -6)}" y="${cy + 4}" text-anchor="${dx > 0 ? 'start' : 'end'}">returns${c.rv != null ? ' ' + esc(c.rv) : ''}</text>`;
+    }
+    svg.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" class="ahp"/></marker></defs>` + h;
+    const act = s.frames.length ? N[s.frames[s.frames.length - 1].id] : null;
+    if (act) wrap.scrollLeft = act.x + off - wrap.clientWidth / 2;
+  }
+
+  function render() {
+    const s = TR.steps[k], prev = k ? TR.steps[k - 1] : null;
+    $('desc').innerHTML = s.desc;
+    $('desc').className = 'desc ' + s.kind;
+    $('cnt').textContent = `${k + 1} / ${TR.steps.length}`;
+    $('slider').value = k;
+    lines.forEach(l => l.className = 'cl');
+    s.frames.slice(0, -1).forEach(f => lines[f.line] && lines[f.line].classList.add('pz'));
+    if (s.line >= 0) lines[s.line].classList.add(s.kind == 'ret' ? 'rtl' : 'cur');
+    const fr = s.frames.slice().reverse();
+    $('stack').innerHTML = fr.map((f, i) => {
+      const vs = Object.entries(f.vars).map(([a, b]) => `<span class="var">${esc(a)} = <b>${esc(b)}</b></span>`).join('');
+      return `<div class="fr${i == 0 ? ' on' : ''}${i == 0 && s.kind == 'ret' ? ' going' : ''}"><div class="sig">${esc(f.title)}</div>${vs ? `<div class="vars">${vs}</div>` : ''}<div class="st">${i == 0 ? (s.kind == 'ret' ? 'returning, about to be popped' : 'running') : 'paused at line ' + (f.line + 1) + ', waiting'}</div></div>`;
+    }).join('') + `<div class="fr base${fr.length ? '' : ' on'}"><div class="sig">${esc(TR.base)}</div></div>`;
+    $('depth').textContent = fr.length ? `${fr.length} frame${fr.length > 1 ? 's' : ''}` : 'empty';
+    if (s.sh) {
+      $('shw').hidden = false;
+      $('shared').innerHTML = Object.entries(s.sh).map(([a, b]) => `<div class="shr"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('');
+    } else $('shw').hidden = true;
+    const grew = prev && s.out.length > prev.out.length;
+    $('out').innerHTML = s.out.length ? s.out.map((o, i) => `<span class="oc${grew && i == s.out.length - 1 ? ' new' : ''}">${esc(o)}</span>`).join('') : '<span class="empty">Nothing yet</span>';
+    drawTree(s);
+  }
+
+  function go(n) { k = Math.max(0, Math.min(TR.steps.length - 1, n)); render(); }
+  function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; $('play').setAttribute('aria-pressed', 'false'); }
+  function play() {
+    if (timer) { stop(); return; }
+    if (k >= TR.steps.length - 1) go(0);
+    $('play').textContent = 'Pause'; $('play').setAttribute('aria-pressed', 'true');
+    timer = setInterval(() => { if (k >= TR.steps.length - 1) { stop(); return; } go(k + 1); }, +$('speed').value);
+  }
+  function nextKind(dir, kinds) {
+    for (let i = k + dir; i >= 0 && i < TR.steps.length; i += dir) if (kinds.includes(TR.steps[i].kind)) return go(i);
+    go(dir > 0 ? TR.steps.length - 1 : 0);
+  }
+
+  $('next').onclick = () => { stop(); go(k + 1); };
+  $('prev').onclick = () => { stop(); go(k - 1); };
+  $('reset').onclick = () => { stop(); go(0); };
+  $('play').onclick = play;
+  $('jret').onclick = () => { stop(); nextKind(1, ['ret']); };
+  $('speed').onchange = () => { if (timer) { stop(); play(); } };
+  $('slider').oninput = () => { stop(); go(+$('slider').value); };
+  $('inp').addEventListener('submit', e => {
+    e.preventDefault();
+    const r = readForm();
+    if (r.err) { $('err').textContent = r.err; return; }
+    if (load(r.val)) Object.assign(vals[ap.id], r.raw);
+  });
+  $('inp').addEventListener('input', () => { $('err').textContent = ''; });
+  $('inp').addEventListener('click', e => {
+    const b = e.target.closest('[data-p]'); if (!b) return;
+    const p = ap.presets[+b.dataset.p];
+    for (const key in p.vals) $('f_' + key).value = p.vals[key];
+    $('inp').requestSubmit();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,select,textarea')) return;
+    if (e.key == 'ArrowRight') { stop(); go(k + 1); e.preventDefault(); }
+    else if (e.key == 'ArrowLeft') { stop(); go(k - 1); e.preventDefault(); }
+    else if (e.key == ' ' && !e.target.closest('button')) { play(); e.preventDefault(); }
+  });
+  window.addEventListener('hashchange', () => pick(location.hash.slice(1)));
+  const ro = new ResizeObserver(() => { if (TR) drawTree(TR.steps[k]); });
+  ro.observe($('treewrap'));
+
+  tabs();
+  pick(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
