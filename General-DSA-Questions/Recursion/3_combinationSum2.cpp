@@ -128,14 +128,12 @@ public:
                 continue;
             }
             
-            // Optimization: if current element > target, no point checking further (array is sorted)
-            if (candidates[i] > target) {
-                break;
+            // Only proceed if the candidate is less than or equal to the remaining target
+            if (candidates[i] <= target) {
+                current.push_back(candidates[i]);
+                solve(candidates, target - candidates[i], i + 1, current, result);  // i+1: each element used once
+                current.pop_back();
             }
-
-            current.push_back(candidates[i]);
-            solve(candidates, target - candidates[i], i + 1, current, result);  // i+1: each element used once
-            current.pop_back();
         }
     }
 
