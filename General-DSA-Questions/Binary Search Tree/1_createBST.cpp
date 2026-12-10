@@ -111,7 +111,7 @@ Level Wise Order:
 
 
 // Search value in BST
-// https://takeuforward.org/data-structure/search-in-a-binary-search-tree-2/ -> Follow this link for searching in a BST
+// https://takeuforward.org/blogs/data-structure-and-algorithm/binary-search-trees/search-in-a-binary-search-tree -> Follow this link for searching in a BST
 
 // Approach for searching in a BST:
 // 1. If the root is NULL, return NULL.

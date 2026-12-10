@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Merge two BSTs</title>
+<meta name="claude:search" content="An interactive step-through of merging two binary search trees into one balanced BST in C++. One approach uses inorder vectors, a merge step and a build from the middle; the other turns each tree into a sorted doubly linked list, merges the lists and rebuilds a tree in place. Also called a merge BST visualizer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;600;700&display=swap">
+<style>
+/* VOICE: a calm study tool, precise like a debugger, friendly like a tutor.
+   IDEA: a debugger session printed on paper: listing, call stack, and the call tree drawn by hand.
+   PICTURE: the live recursion tree and the stack moving together, returns drawn as arrows going up.
+   COLOUR and TYPE: stone ground, black ink, brick for "running" and "returning", white panels; Schibsted Grotesk + JetBrains Mono.
+   LAYOUT: title and inputs, then the stepper as one block: controls, narration, code beside stack, tree full width. */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--pan:light-dark(#fff,#211e1b);--ink:light-dark(#141210,#eeeae4);--mut:light-dark(#5c5751,#aaa39a);--line:light-dark(#cdc8c0,#3b3632);--brick:light-dark(#c8371e,#ff6b4f);--onb:light-dark(#fff,#1b0f0b);--soft:light-dark(#f8e1da,#3c211a);--stk:light-dark(#efece7,#2a2622);--ok:light-dark(#1c6b44,#62cc98);--no:light-dark(#8d877f,#857e76)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.2vw,44px) max(4vw,16px);max-width:1320px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--mut)}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brick);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding-bottom:12px}
+.crumb{margin:0 0 6px;font-size:14px;color:var(--mut)}
+.lede{margin:0 0 18px;max-width:72ch;font-size:17px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.tab{padding:9px 14px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:15px;min-height:40px;display:inline-flex;align-items:center;background:var(--pan)}
+.tab:hover{border-color:var(--ink)}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.inp{display:flex;flex-wrap:wrap;align-items:end;gap:10px 12px}
+.fld{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut)}
+.fld input{font:16px "JetBrains Mono",monospace;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--pan);color:var(--ink);height:44px}
+.fld input.wide{width:min(260px,70vw)}.fld input.num{width:96px}
+.run{height:44px;padding:0 20px;border-radius:8px;border:0;background:var(--brick);color:var(--onb);font-weight:600;cursor:pointer}
+.pre{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.pl{font-size:13px;color:var(--mut)}
+.chip{height:36px;padding:0 12px;border:1px dashed var(--line);border-radius:8px;background:transparent;cursor:pointer;font:13px "JetBrains Mono",monospace}
+.chip:hover{border-color:var(--ink)}
+.err{color:var(--brick);font-size:14px;margin:8px 0 0;min-height:1.2em}
+</style>
+<header class="band top">
+<p class="crumb">General DSA questions · Binary Search Tree · <span class="mono">12_merge2BST.cpp</span></p>
+<h1>Merge two BSTs into one balanced BST</h1>
+<p class="lede">Get each tree’s values in sorted order, merge the two sorted sequences like in merge sort, then build a balanced tree from the middle out. Approach 1 uses vectors; approach 2 reuses the tree nodes themselves as doubly linked lists.</p>
+<nav id="tabs" class="tabs" aria-label="Approaches"></nav>
+<form id="inp" class="inp" novalidate></form>
+<p id="err" class="err" role="alert"></p>
+</header>
+<style>
+.stage{padding-top:0}
+.dock{background:var(--bg);padding-bottom:4px;margin-bottom:12px}
+@media(min-width:820px){.dock{position:sticky;top:0;z-index:3}}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0}
+.ctrl button,.ctrl select{height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--pan);cursor:pointer}
+.ctrl button:hover{border-color:var(--ink)}
+.ctrl #next,.ctrl #play{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.ctrl input[type=range]{flex:1;min-width:140px;accent-color:var(--brick)}
+#cnt{font:14px "JetBrains Mono",monospace;color:var(--mut);min-width:84px;text-align:right}
+.desc{background:var(--pan);border:1px solid var(--line);border-left:5px solid var(--ink);border-radius:0;padding:14px 18px;font-size:17px;line-height:1.55;min-height:64px;margin:4px 0 0}
+.desc.ret,.desc.back{border-left-color:var(--brick)}
+.desc.call{border-left-color:var(--ink)}
+.desc b{font-weight:700}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.pane{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px 0 10px}
+.pane h2{padding:0 16px}
+.code{font:13px/1.75 "JetBrains Mono",monospace;overflow-x:auto}
+.cl{white-space:pre;padding:0 16px 0 0;border-left:4px solid transparent;color:var(--mut)}
+.cl .no{display:inline-block;width:3.2em;text-align:right;padding-right:1.2em;color:var(--line);user-select:none}
+.cl.cur{background:var(--soft);border-left-color:var(--brick);color:var(--ink)}
+.cl.rtl{background:var(--brick);border-left-color:var(--brick);color:var(--onb)}
+.cl.rtl .no{color:var(--onb)}
+.cl.pz{background:var(--stk);border-left-color:var(--no);color:var(--ink)}
+.note{font-size:13px;color:var(--mut);margin:10px 16px 0}
+.side{display:flex;flex-direction:column;gap:16px}
+.side .pane{padding:14px 16px}.side .pane h2{padding:0;display:flex;justify-content:space-between}
+.fr{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:6px;background:var(--stk)}
+.fr.on{background:var(--pan);border:2px solid var(--brick)}
+.fr.going{border-style:dashed}
+.fr.base{background:transparent;border-style:dotted}
+.sig{font:13px "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.vars{display:flex;flex-wrap:wrap;gap:4px 12px;font:12.5px "JetBrains Mono",monospace;margin-top:3px}
+.st{font-size:12.5px;color:var(--mut);margin-top:2px}
+.shr{display:flex;justify-content:space-between;gap:10px;font:14px "JetBrains Mono",monospace;padding:3px 0}
+.shr span{color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.oc{font:13px "JetBrains Mono",monospace;padding:5px 9px;border:1px solid var(--line);border-radius:6px;white-space:nowrap}
+.oc.new{background:var(--ok);border-color:var(--ok);color:var(--pan)}
+.empty{font-size:14px;color:var(--mut)}
+</style>
+<main class="band stage">
+<div class="dock">
+<div class="ctrl" role="toolbar" aria-label="Step controls">
+<button id="reset" type="button" aria-label="Back to start">Start</button>
+<button id="prev" type="button">Prev</button>
+<button id="next" type="button">Next</button>
+<button id="play" type="button" aria-pressed="false">Play</button>
+<button id="jret" type="button">Next return</button>
+<select id="speed" aria-label="Play speed"><option value="1700">Slow</option><option value="1000" selected>Normal</option><option value="450">Fast</option></select>
+<input id="slider" type="range" min="0" max="1" value="0" step="1" aria-label="Step">
+<span id="cnt"></span>
+</div>
+<div id="desc" class="desc" aria-live="polite"></div>
+</div>
+<section class="treebox" id="picbox" hidden><div class="th"><h2 id="picT"></h2></div><div id="pic" class="pic"></div></section>
+<div class="grid">
+<section class="pane"><h2>Code · pale brick runs now, solid brick is returning, gray lines are where paused frames wait</h2><div id="code" class="code"></div><p id="codenote" class="note" hidden></p></section>
+<div class="side">
+<section class="pane"><h2><span>Call stack, newest on top</span><span id="depth"></span></h2><div id="stack"></div></section>
+<section class="pane" id="shw"><h2>Shared by every frame (passed by reference)</h2><div id="shared"></div></section>
+<section class="pane"><h2 id="outT">Output</h2><div id="out" class="chips"></div></section>
+</div>
+</div>
+<style>
+.treebox{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:14px 0 6px}
+.th{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:0 16px}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut)}
+.lg i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1.5px solid var(--line)}
+.lg .a{background:var(--brick);border-color:var(--brick)}.lg .s{background:var(--pan);border:2px solid var(--ink)}.lg .d{background:var(--stk)}.lg .g{border-style:dashed}.lg .r{border:0;height:3px;width:18px;background:var(--brick);vertical-align:3px}
+#treewrap{padding:6px 0 10px}
+#tree{display:block}
+.ed{stroke:var(--line);stroke-width:1.5}.ed.un{opacity:.35}.ed.gh{stroke-dasharray:4 4}
+.el{font:11.5px "JetBrains Mono",monospace;fill:var(--mut);text-anchor:middle;paint-order:stroke;stroke:var(--pan);stroke-width:5px}
+.nd rect{fill:var(--stk);stroke:var(--line);stroke-width:1.2}
+.nd text{text-anchor:middle;font-family:"JetBrains Mono",monospace;fill:var(--ink)}
+.nd .t1{font-size:12px;font-weight:600}.nd .t2{font-size:11.5px;fill:var(--mut)}
+.nd.un rect{fill:none;stroke-dasharray:3 4;opacity:.45}
+.nd.stack rect{fill:var(--pan);stroke:var(--ink);stroke-width:2}
+.nd.active rect{fill:var(--brick);stroke:var(--brick)}.nd.active text{fill:var(--onb)}
+.nd.done text{fill:var(--mut)}.nd.done .t1{font-weight:400}
+.nd.ghost rect{fill:none;stroke-dasharray:4 3}.nd.ghost text{fill:var(--no)}
+.nd.ok rect{stroke:var(--ok);stroke-width:2.4}.nd.ok .t2{fill:var(--ok);font-weight:600}
+.nd.active.ok .t2{fill:var(--onb)}
+.rt{fill:none;stroke:var(--brick);stroke-width:3}.ahp{fill:var(--brick)}
+.rl{font:600 12px "JetBrains Mono",monospace;fill:var(--brick);paint-order:stroke;stroke:var(--pan);stroke-width:5px}
+.pic{padding:4px 16px 12px}
+#picbox{margin-bottom:16px}
+.ptw{overflow-x:auto}
+.ptab{border-collapse:collapse;font:14px "JetBrains Mono",monospace;width:100%;min-width:520px}
+.ptab th{font:600 12px "Schibsted Grotesk",sans-serif;color:var(--mut);text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ptab td{text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ptab tr.on td{background:var(--soft)}.ptab tr.fut td{color:var(--line)}
+.ptab td.hot{color:var(--brick);font-weight:600}
+.bits{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin:16px 0 4px}
+.bit{border:1px solid var(--line);border-radius:8px;min-width:60px;text-align:center;padding:6px 6px;background:var(--stk)}
+.bit b{display:block;font:600 24px "JetBrains Mono",monospace}
+.bit span{display:block;font:11.5px "JetBrains Mono",monospace;color:var(--mut)}
+.bit.new{border:2px solid var(--brick);background:var(--pan)}
+.bit.off{opacity:.35}
+.pnote{font-size:14px;color:var(--mut);margin:8px 0 0}
+.big{font:600 clamp(22px,3vw,30px) "JetBrains Mono",monospace}
+.parts{display:flex;flex-wrap:wrap;gap:18px 34px;align-items:flex-start}
+.part{max-width:100%}.part h3{font:600 13px "Schibsted Grotesk",sans-serif;color:var(--mut);margin:0 0 6px}
+.dt{display:block}
+.de{stroke:var(--line);stroke-width:2}.de.del{stroke-dasharray:4 4}
+.dn circle{fill:var(--stk);stroke:var(--line);stroke-width:1.5}
+.dn text{font:600 13px "JetBrains Mono",monospace;text-anchor:middle;fill:var(--ink)}
+.dn.cur circle{fill:var(--brick);stroke:var(--brick)}.dn.cur text{fill:var(--onb)}
+.dn.vis circle{fill:var(--pan);stroke:var(--ink);stroke-width:2.2}
+.dn.path circle{fill:var(--soft);stroke:var(--brick);stroke-width:1.5}
+.dn.ok circle{fill:var(--pan);stroke:var(--ok);stroke-width:3}.dn.ok text{fill:var(--ok)}
+.dn.no circle{fill:var(--pan);stroke:var(--brick);stroke-width:2;stroke-dasharray:4 3}
+.dn.new circle{fill:var(--ok);stroke:var(--ok)}.dn.new text{fill:var(--pan)}
+.dn.dim{opacity:.35}.dn.del{opacity:.3}.dn.del circle{stroke-dasharray:4 3}
+.dtag{font:600 12px "JetBrains Mono",monospace;fill:var(--brick);text-anchor:middle}
+.dsub{font:11.5px "JetBrains Mono",monospace;fill:var(--mut);text-anchor:middle}
+.ar{display:flex;gap:4px;align-items:flex-start;flex-wrap:wrap}
+.acw{display:flex;flex-direction:column;align-items:center;min-width:44px}
+.ac{min-width:44px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:7px 6px;font:600 15px "JetBrains Mono",monospace;background:var(--stk)}
+.ac.cur{background:var(--brick);border-color:var(--brick);color:var(--onb)}
+.ac.vis{background:var(--pan);border:2px solid var(--ink)}
+.ac.ok{background:var(--pan);border:2px solid var(--ok);color:var(--ok)}
+.ac.new{background:var(--ok);border-color:var(--ok);color:var(--pan)}
+.ac.dim{opacity:.35}
+.ai{font:11px "JetBrains Mono",monospace;color:var(--mut);margin-top:2px}
+.ap{font:600 12px "JetBrains Mono",monospace;color:var(--brick);min-height:16px;white-space:nowrap}
+.ll{align-items:flex-start}.la{font:15px "JetBrains Mono",monospace;color:var(--mut);padding-top:8px;white-space:nowrap}
+.kv div{display:flex;gap:14px;justify-content:space-between;font:14px "JetBrains Mono",monospace;padding:2px 0;min-width:180px}.kv span{color:var(--mut)}
+.notes{margin-top:22px;max-width:78ch}.notes h2{font-size:15px;color:var(--ink)}
+.notes ul{margin:0;padding-left:1.2em}.notes li{margin:0 0 6px}
+</style>
+<section class="treebox" id="treebox">
+<div class="th"><h2>Recursion tree</h2>
+<div class="lg"><span><i class="a"></i>running</span><span><i class="s"></i>on the stack, paused</span><span><i class="d"></i>returned</span><span><i class="g"></i>skipped or never called</span><span><i class="r"></i>return going up</span></div></div>
+<div id="treewrap" class="scroll"><svg id="tree" role="img" aria-label="Recursion tree for the current step"></svg></div>
+</section>
+<section class="notes"><h2>What to notice in this approach</h2><ul id="notes"></ul></section>
+</main>
+<script>// Pure part: code prep, tracer, tree layout. Works in browser and Node.
+var RV = (function () {
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const F = a => '[' + a.join(',') + ']';
+  const B = a => '{' + a.join(',') + '}';
+
+  function prep(src) {
+    const lines = [], tags = {};
+    src.replace(/^\n+/, '').replace(/\s+$/, '').split('\n').forEach((l, i) => {
+      const m = l.match(/@([\w,]+)$/);
+      if (m) { m[1].split(',').forEach(t => tags[t] = i); l = l.slice(0, m.index).replace(/\s+$/, ''); }
+      lines.push(l);
+    });
+    return { lines, tags };
+  }
+
+  class Big extends Error {}
+
+  class Tracer {
+    constructor(code, base) {
+      Object.assign(this, { tags: code.tags, base, nodes: [], frames: [], ns: {}, nv: {}, nm: {}, out: [], steps: [], ret: null, watch: null, pic: null });
+    }
+    ln(t) {
+      if (t == null) return -1;
+      const v = this.tags[t];
+      if (v == null) throw new Error('unknown code tag ' + t);
+      return v;
+    }
+    top() { return this.frames[this.frames.length - 1]; }
+    snap(t, desc, kind) {
+      if (this.steps.length > 2400) throw new Big();
+      const ln = this.ln(t), top = this.top();
+      if (top && ln >= 0) top.line = ln;
+      this.steps.push({
+        line: ln, desc, kind: kind || '',
+        frames: this.frames.map(f => ({ id: f.id, title: f.title, line: f.line, vars: Object.assign({}, f.vars) })),
+        ns: Object.assign({}, this.ns), nv: Object.assign({}, this.nv), nm: Object.assign({}, this.nm),
+        sh: this.watch ? this.watch() : null, pic: this.pic ? JSON.parse(JSON.stringify(this.pic())) : null, out: this.out.slice(), ret: this.ret
+      });
+      this.ret = null;
+    }
+    step(t, d) { this.snap(t, d); }
+    v(k, val) { const f = this.top(); if (f) f.vars[k] = val; }
+    add(o, ghost) {
+      if (this.nodes.length >= 200) throw new Big();
+      const p = this.top(), id = this.nodes.length;
+      this.nodes.push({ id, p: p ? p.id : null, top: o.top, bot: o.bot || '', edge: o.edge || '', kids: [], ghost: !!ghost, rv: null });
+      if (p) this.nodes[p.id].kids.push(id);
+      return id;
+    }
+    call(o) {
+      const p = this.top(), id = this.add(o);
+      if (p) this.ns[p.id] = 'stack';
+      this.frames.push({ id, title: o.title, vars: o.vars || {}, line: 0 });
+      this.ns[id] = 'active';
+      this.snap(o.at || 'fn', o.desc, 'call');
+      return id;
+    }
+    ghost(edge, top, t, desc) {
+      const id = this.add({ top, edge }, true);
+      this.ns[id] = 'ghost';
+      this.snap(t, desc);
+    }
+    isLeaf() { const f = this.top(); return !this.nodes[f.id].kids.some(k => !this.nodes[k].ghost); }
+    // disp: text appended in the tree node; mark: 'ok' | 'no'; rv: text on the return arrow
+    retn(t, desc, disp, mark, rv) {
+      const f = this.top();
+      if (disp != null) this.nv[f.id] = disp;
+      if (mark) this.nm[f.id] = mark;
+      if (rv != null) this.nodes[f.id].rv = rv;
+      this.snap(t, desc, 'ret');
+      this.frames.pop();
+      this.ns[f.id] = 'done';
+      const p = this.top();
+      if (p) { this.ns[p.id] = 'active'; this.ret = [f.id, p.id]; }
+    }
+    back(t, d) { this.snap(t, d, 'back'); }
+    end(t, d) { this.snap(t, d, 'end'); }
+  }
+
+  const ROW = 80, NH = 44;
+  function layout(nodes, nv, nm) {
+    const G = 14; let cur = 0, maxD = 0;
+    const W = n => {
+      const bot = n.bot + (nv[n.id] ? ' ' + nv[n.id] : '') + (nm[n.id] ? ' ✓' : '');
+      return Math.max(58, Math.max(n.top.length, bot.length) * 7.3 + 22);
+    };
+    const go = (id, d) => {
+      const n = nodes[id]; n.d = d; n.w = W(n); maxD = Math.max(maxD, d);
+      if (!n.kids.length) { n.x = cur + n.w / 2; cur += n.w + G; }
+      else {
+        n.kids.forEach(k => go(k, d + 1));
+        n.x = (nodes[n.kids[0]].x + nodes[n.kids[n.kids.length - 1]].x) / 2;
+      }
+    };
+    if (nodes.length) go(0, 0);
+    return { W: Math.max(cur - G, 0), H: (maxD + 1) * ROW + 12 };
+  }
+
+  function parseArr(str, spec) {
+    const parts = String(str).split(/[\s,]+/).filter(Boolean);
+    if (!parts.length) return { err: 'Enter at least one number.' };
+    if (parts.length > spec.maxLen) return { err: `Use at most ${spec.maxLen} numbers so the tree stays readable.` };
+    const a = [];
+    for (const p of parts) {
+      if (!/^-?\d+$/.test(p)) return { err: `"${p}" isn't a whole number.` };
+      const v = +p;
+      if (v < spec.min || v > spec.max) return { err: `Numbers must be between ${spec.min} and ${spec.max}.` };
+      a.push(v);
+    }
+    if (spec.distinct && new Set(a).size != a.length) return { err: 'This problem expects distinct numbers. Remove the repeats.' };
+    return { val: a };
+  }
+  function parseLvl(str, spec) {
+    const parts = String(str).split(/[\s,]+/).filter(Boolean);
+    if (!parts.length) return { err: 'Enter at least the root value.' };
+    if (parts.length > spec.maxLen) return { err: `Use at most ${spec.maxLen} entries so the tree stays readable.` };
+    const a = [];
+    for (const p of parts) {
+      if (/^(null|n|#)$/i.test(p)) { a.push(null); continue; }
+      if (!/^-?\d+$/.test(p)) return { err: `"${p}" isn't a number or null.` };
+      const v = +p;
+      if (v < spec.min || v > spec.max) return { err: `Numbers must be between ${spec.min} and ${spec.max}.` };
+      a.push(v);
+    }
+    if (a[0] == null) return { err: 'The first entry (the root) cannot be null.' };
+    return { val: a };
+  }
+  function parseInt_(str, spec) {
+    if (!/^-?\d+$/.test(String(str).trim())) return { err: `${spec.label} must be a whole number.` };
+    if (spec.re && !spec.re.test(String(str).trim())) return { err: spec.reMsg };
+    const v = +str;
+    if (v < spec.min || v > spec.max) return { err: `${spec.label} must be between ${spec.min} and ${spec.max}.` };
+    return { val: v };
+  }
+
+  function trace(ap, vals) {
+    const code = prep(ap.code);
+    const T = new Tracer(code, ap.base || 'main()');
+    ap.run(T, vals);
+    return { T, code };
+  }
+
+  return { esc, F, B, prep, Tracer, Big, layout, parseArr, parseLvl, parseInt: parseInt_, trace, ROW, NH };
+})();
+if (typeof module !== 'undefined') module.exports = RV;
+
+// Data-structure helpers and pictures: binary trees, arrays, linked lists.
+RV.BT = (function () {
+  const { esc } = RV;
+  function mk() { return { nodes: {}, root: null, next: 1 }; }
+  function node(t, v) { const id = t.next++; t.nodes[id] = { v, l: null, r: null }; return id; }
+  function insert(t, v) {
+    if (t.root == null) { t.root = node(t, v); return t.root; }
+    let c = t.root;
+    for (;;) {
+      const n = t.nodes[c];
+      if (v > n.v) { if (n.r == null) return n.r = node(t, v); c = n.r; }
+      else { if (n.l == null) return n.l = node(t, v); c = n.l; }
+    }
+  }
+  function fromInsert(vals) { const t = mk(); vals.forEach(v => insert(t, v)); return t; }
+  function fromLevel(tok) {
+    const t = mk();
+    if (!tok.length || tok[0] == null) return t;
+    t.root = node(t, tok[0]);
+    const q = [t.root]; let i = 1;
+    while (q.length && i < tok.length) {
+      const c = q.shift();
+      const a = tok[i++];
+      if (a != null) { t.nodes[c].l = node(t, a); q.push(t.nodes[c].l); }
+      if (i < tok.length) { const b = tok[i++]; if (b != null) { t.nodes[c].r = node(t, b); q.push(t.nodes[c].r); } }
+    }
+    return t;
+  }
+  function inorder(t, id = t.root, out = []) {
+    if (id == null || !t.nodes[id]) return out;
+    const n = t.nodes[id]; inorder(t, n.l, out); out.push(id); inorder(t, n.r, out); return out;
+  }
+  function levels(t) {
+    const out = []; if (t.root == null) return out;
+    let q = [t.root];
+    while (q.length) { out.push(q.map(id => t.nodes[id].v)); const nq = []; q.forEach(id => { const n = t.nodes[id]; if (n.l != null) nq.push(n.l); if (n.r != null) nq.push(n.r); }); q = nq; }
+    return out;
+  }
+  function find(t, v) { for (const id in t.nodes) if (t.nodes[id].v == v) return +id; return null; }
+  const V = (t, id) => id == null ? 'NULL' : t.nodes[id].v;
+
+  // ---- snapshot parts (plain JSON) ----
+  const tree = (title, t, o = {}) => ({ kind: 'tree', title, nodes: JSON.parse(JSON.stringify(t.nodes)), root: t.root, hl: Object.assign({}, o.hl), tags: Object.assign({}, o.tags), sub: Object.assign({}, o.sub), note: o.note || '' });
+  const arr = (title, items, o = {}) => ({ kind: 'arr', title, items: items.slice(), hl: Object.assign({}, o.hl), ptrs: Object.assign({}, o.ptrs), idx: o.idx !== false, note: o.note || '' });
+  const list = (title, items, o = {}) => ({ kind: 'list', title, items: items.slice(), dbl: !!o.dbl, hl: Object.assign({}, o.hl), ptrs: Object.assign({}, o.ptrs), note: o.note || '' });
+  const kv = (title, rows) => ({ kind: 'kv', title, rows: rows.map(r => r.slice()) });
+
+  // ---- drawing ----
+  function drawTree(p) {
+    const N = p.nodes, ids = [], dep = {};
+    const walk = (id, d) => { if (id == null || !N[id]) return; walk(N[id].l, d + 1); ids.push(id); dep[id] = d; walk(N[id].r, d + 1); };
+    walk(p.root, 0);
+    if (!ids.length) return `<p class="pnote">Empty tree (root is NULL)</p>`;
+    const GX = 52, GY = 70, top = 40, left = 30;
+    const maxD = Math.max(...ids.map(i => dep[i]));
+    const X = {}, Y = {}; ids.forEach((id, i) => { X[id] = left + i * GX; Y[id] = top + dep[id] * GY; });
+    const W = left * 2 + (ids.length - 1) * GX, H = top + maxD * GY + 46;
+    let e = '', n = '';
+    ids.forEach(id => {
+      [N[id].l, N[id].r].forEach(c => { if (c != null && X[c] != null) e += `<line class="de${p.hl[c] == 'del' ? ' del' : ''}" x1="${X[id]}" y1="${Y[id]}" x2="${X[c]}" y2="${Y[c]}"/>`; });
+    });
+    ids.forEach(id => {
+      const h = p.hl[id] || '';
+      n += `<g class="dn ${h}"><circle cx="${X[id]}" cy="${Y[id]}" r="19"/><text x="${X[id]}" y="${Y[id] + 5}">${esc(N[id].v)}</text></g>`;
+      if (p.tags[id]) n += `<text class="dtag" x="${X[id]}" y="${Y[id] - 26}">${esc(p.tags[id])}</text>`;
+      if (p.sub[id]) n += `<text class="dsub" x="${X[id]}" y="${Y[id] + 35}">${esc(p.sub[id])}</text>`;
+    });
+    return `<svg class="dt" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.title)}">${e}${n}</svg>`;
+  }
+  function drawArr(p) {
+    if (!p.items.length) return `<p class="pnote">Empty</p>`;
+    return `<div class="ar">${p.items.map((v, i) => `<div class="acw"><div class="ac ${p.hl[i] || ''}">${esc(v)}</div>${p.idx ? `<div class="ai">${i}</div>` : ''}<div class="ap">${esc(p.ptrs[i] || '')}</div></div>`).join('')}</div>`;
+  }
+  function drawList(p) {
+    if (!p.items.length) return `<p class="pnote">Empty (head = NULL)</p>`;
+    return `<div class="ar ll">${p.items.map((v, i) => `<div class="acw"><div class="ac ${p.hl[i] || ''}">${esc(v)}</div><div class="ap">${esc(p.ptrs[i] || '')}</div></div>${i < p.items.length - 1 ? `<span class="la">${p.dbl ? '⇄' : '→'}</span>` : '<span class="la">→ NULL</span>'}`).join('')}</div>`;
+  }
+  function drawKV(p) { return `<div class="kv">${p.rows.map(r => `<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`; }
+  function draw(pic) {
+    if (!pic) return '';
+    return `<div class="parts">${pic.parts.map(p => `<div class="part${p.kind == 'tree' ? ' pt' : ''}">${p.title ? `<h3>${esc(p.title)}</h3>` : ''}<div class="ptw">${p.kind == 'tree' ? drawTree(p) : p.kind == 'arr' ? drawArr(p) : p.kind == 'list' ? drawList(p) : drawKV(p)}</div>${p.note ? `<p class="pnote">${p.note}</p>` : ''}</div>`).join('')}</div>`;
+  }
+  return { mk, node, insert, fromInsert, fromLevel, inorder, levels, find, V, tree, arr, list, kv, draw };
+})();
+
+// Shared tracer for the inorder-into-vector helper used by several BST files.
+// Code must have tags: in_fn, in_base, in_l, in_push, in_r, in_end.
+RV.BT.inorderTrace = function (T, t, S, vec, label) {
+  const go = (id, edge) => {
+    T.call({ at: 'in_fn', top: id == null ? 'NULL' : `in ${t.nodes[id].v}`, edge, title: `inorderTraversal(root=${RV.BT.V(t, id)})`, desc: `<b>Call</b> inorderTraversal(root = ${RV.BT.V(t, id)}).` });
+    S.cur = id;
+    if (id == null) { T.retn('in_base', `root is NULL: <b>return</b>.`); return; }
+    const n = t.nodes[id];
+    T.step('in_base', `root is ${n.v}.`);
+    T.step('in_l', `First the left subtree (smaller values).`);
+    go(n.l, 'left'); S.cur = id;
+    T.back('in_l', `<b>Back at ${n.v}</b>: left side done.`);
+    vec.push(n.v); S.seen.add(id);
+    T.step('in_push', `push_back(${n.v}). ${label} = [${vec.join(', ')}]`);
+    T.step('in_r', `Now the right subtree (bigger values).`);
+    go(n.r, 'right'); S.cur = id;
+    T.back('in_r', `<b>Back at ${n.v}</b>: right side done.`);
+    T.retn('in_end', `<b>return</b>.`);
+  };
+  return go;
+};
+RV.BT.inorderCode = `
+void inorderTraversal(Node* root, vector<int>& elements) {@in_fn
+    if (root == NULL) {@in_base
+        return;
+    }
+    inorderTraversal(root->left, elements);@in_l
+    elements.push_back(root->data);@in_push
+    inorderTraversal(root->right, elements);@in_r
+}@in_end`;
+</script>
+<script>// META {"title":"Merge two BSTs","folder":"Binary Search Tree","file":"12_merge2BST.cpp","h1":"Merge two BSTs into one balanced BST","lede":"Get each tree’s values in sorted order, merge the two sorted sequences like in merge sort, then build a balanced tree from the middle out. Approach 1 uses vectors; approach 2 reuses the tree nodes themselves as doubly linked lists.","search":"An interactive step-through of merging two binary search trees into one balanced BST in C++. One approach uses inorder vectors, a merge step and a build from the middle; the other turns each tree into a sorted doubly linked list, merges the lists and rebuilds a tree in place. Also called a merge BST visualizer."}
+window.PAGE = (function () {
+  const { BT } = RV;
+  const inputs = [
+    { k: 'a', label: 'BST 1 (insert order)', type: 'arr', def: '2,1,4', maxLen: 5, min: -99, max: 999, distinct: true },
+    { k: 'b', label: 'BST 2 (insert order)', type: 'arr', def: '6,5,7', maxLen: 5, min: -99, max: 999, distinct: true }
+  ];
+  const presets = [{ label: 'file example', vals: { a: '2,1,4', b: '6,5,7' } }, { label: 'interleaved', vals: { a: '5,2,8', b: '4,1,6,9' } }, { label: 'one node + 4', vals: { a: '3', b: '2,1,5,4' } }];
+  const validate = ({ a, b }) => a.some(v => b.includes(v)) ? 'Use different values in the two trees so every node is easy to follow.' : '';
+
+  const BUILD = `
+Node* buildBalancedBST(const vector<int>& elements, int start, int end) {@fn
+    if (start > end) {@base
+        return NULL;@rnull
+    }
+    int mid = start + (end - start) / 2;@mid
+    Node* root = new Node(elements[mid]);@new
+    root->left = buildBalancedBST(elements, start, mid - 1);@cl
+    root->right = buildBalancedBST(elements, mid + 1, end);@cr
+    return root;@ret
+}`;
+
+  const ap1 = {
+    id: 'vectors', name: 'Approach 1: vectors', outLabel: 'Printed (cout)', base: 'main()', picTitle: 'Two trees, their sorted values, the merge, the new tree', inputs, presets, validate,
+    code: BT.inorderCode + `
+
+vector<int> mergeArrays(const vector<int>& a, const vector<int>& b) {@m_fn
+    vector<int> result;
+    int i = 0, j = 0;@m_init
+    while (i < a.size() && j < b.size()) {@m_w
+        if (a[i] < b[j]) result.push_back(a[i++]);@m_if
+        else result.push_back(b[j++]);@m_else
+    }
+    while (i < a.size()) result.push_back(a[i++]);@m_ra
+    while (j < b.size()) result.push_back(b[j++]);@m_rb
+    return result;@m_ret
+}
+` + BUILD + `
+
+Node* mergeBSTsApproach1(Node* root1, Node* root2) {@top
+    vector<int> elements1, elements2;
+    inorderTraversal(root1, elements1);@i1
+    inorderTraversal(root2, elements2);@i2
+    vector<int> mergedElements = mergeArrays(elements1, elements2);@merge
+    return buildBalancedBST(mergedElements, 0, mergedElements.size() - 1);@build
+}`,
+    notes: [
+      'Inorder gives each tree’s values sorted, so the problem becomes "merge two sorted arrays", the same step as in merge sort.',
+      'mergeArrays always takes the smaller front value, then copies whatever is left from the array that didn’t run out.',
+      'Building from the middle of the merged array makes the result balanced (see the "Balance a BST" page).',
+      'Time O(N + M), extra space O(N + M) for the three vectors.'
+    ],
+    draw: BT.draw,
+    run(T, { a, b }) {
+      const t1 = BT.fromInsert(a), t2 = BT.fromInsert(b), nt = BT.mk();
+      const e1 = [], e2 = [], res = [];
+      const S1 = { cur: null, seen: new Set() }, S2 = { cur: null, seen: new Set() }, M = { i: null, j: null, rng: null, mid: null, newest: null, phase: 'in' };
+      T.pic = () => {
+        const h1 = {}, h2 = {}; S1.seen.forEach(i => h1[i] = 'vis'); S2.seen.forEach(i => h2[i] = 'vis'); if (S1.cur != null) h1[S1.cur] = 'cur'; if (S2.cur != null) h2[S2.cur] = 'cur';
+        const parts = [BT.tree('BST 1', t1, { hl: h1 }), BT.tree('BST 2', t2, { hl: h2 })];
+        const p1 = {}, p2 = {}, hh1 = {}, hh2 = {};
+        if (M.i != null) { e1.forEach((_, x) => { if (x < M.i) hh1[x] = 'dim'; }); if (M.i < e1.length) { p1[M.i] = 'i'; hh1[M.i] = 'cur'; } }
+        if (M.j != null) { e2.forEach((_, x) => { if (x < M.j) hh2[x] = 'dim'; }); if (M.j < e2.length) { p2[M.j] = 'j'; hh2[M.j] = 'cur'; } }
+        parts.push(BT.arr('elements1', e1, { hl: hh1, ptrs: p1 }), BT.arr('elements2', e2, { hl: hh2, ptrs: p2 }));
+        if (M.phase != 'in') {
+          const rh = {}, rp = {};
+          if (M.rng) { res.forEach((_, x) => { if (x < M.rng[0] || x > M.rng[1]) rh[x] = 'dim'; }); if (M.rng[0] <= M.rng[1]) { rp[M.rng[0]] = 'start'; rp[M.rng[1]] = (rp[M.rng[1]] ? rp[M.rng[1]] + ', ' : '') + 'end'; } }
+          if (M.mid != null) { rh[M.mid] = 'cur'; rp[M.mid] = (rp[M.mid] ? rp[M.mid] + ', ' : '') + 'mid'; }
+          if (M.phase == 'merge' && res.length) rh[res.length - 1] = 'new';
+          parts.push(BT.arr(M.phase == 'merge' ? 'result (merging)' : 'mergedElements', res, { hl: rh, ptrs: rp }));
+        }
+        if (M.phase == 'build') parts.push(BT.tree('Merged balanced BST', nt, { hl: M.newest != null ? { [M.newest]: 'new' } : {} }));
+        return { parts };
+      };
+      T.call({ at: 'top', top: 'mergeBSTs', title: 'mergeBSTsApproach1(root1, root2)', desc: 'main calls mergeBSTsApproach1.' });
+      T.step('i1', `Read BST 1 in sorted order.`);
+      BT.inorderTrace(T, t1, S1, e1, 'elements1')(t1.root, 'inorder 1'); S1.cur = null;
+      T.back('i1', `elements1 = [${e1.join(', ')}].`);
+      T.step('i2', `Read BST 2 in sorted order.`);
+      BT.inorderTrace(T, t2, S2, e2, 'elements2')(t2.root, 'inorder 2'); S2.cur = null;
+      T.back('i2', `elements2 = [${e2.join(', ')}].`);
+      M.phase = 'merge';
+      T.step('merge', `Merge the two sorted arrays.`);
+      T.call({ at: 'm_fn', top: 'mergeArrays', edge: 'merge', title: 'mergeArrays(a, b)', desc: `<b>Call</b> mergeArrays.` });
+      let i = 0, j = 0; M.i = 0; M.j = 0; T.v('i', 0); T.v('j', 0);
+      T.step('m_init', `i = 0 and j = 0: both point at the smallest value of their array.`);
+      while (i < e1.length && j < e2.length) {
+        T.step('m_w', `Both arrays still have values.`);
+        if (e1[i] < e2[j]) { res.push(e1[i]); i++; M.i = i; T.v('i', i); T.step('m_if', `${e1[i - 1]} &lt; ${e2[j]}: take ${e1[i - 1]} from elements1, i++.`); }
+        else { T.step('m_if', `${e1[i]} isn’t smaller than ${e2[j]}.`); res.push(e2[j]); j++; M.j = j; T.v('j', j); T.step('m_else', `Take ${e2[j - 1]} from elements2, j++.`); }
+      }
+      T.step('m_w', i >= e1.length ? `elements1 is used up.` : `elements2 is used up.`);
+      while (i < e1.length) { res.push(e1[i]); i++; M.i = i; T.v('i', i); T.step('m_ra', `Copy the leftover ${e1[i - 1]} from elements1.`); }
+      if (i >= e1.length && !(j < e2.length)) T.step('m_ra', `Nothing left in elements1.`);
+      while (j < e2.length) { res.push(e2[j]); j++; M.j = j; T.v('j', j); T.step('m_rb', `Copy the leftover ${e2[j - 1]} from elements2.`); }
+      T.retn('m_ret', `<b>return</b> [${res.join(', ')}].`, null, null, `[${res.join(',')}]`);
+      M.i = M.j = null;
+      T.back('merge', `mergedElements = [${res.join(', ')}].`);
+      M.phase = 'build';
+      T.step('build', `Build a balanced BST from the whole merged array.`);
+      const build = (s, e, edge, parent, side) => {
+        M.rng = [s, e]; M.mid = null;
+        T.call({ top: `[${s}..${e}]`, edge, title: `buildBalancedBST(start=${s}, end=${e})`, desc: `<b>Call</b> buildBalancedBST(${s}, ${e}).` });
+        if (s > e) { T.retn('rnull', `start &gt; end: empty range. <b>return NULL</b>.`, null, null, 'NULL'); return null; }
+        T.step('base', `Range [${s}..${e}] isn’t empty.`);
+        const m = s + Math.floor((e - s) / 2); M.mid = m; T.v('mid', m);
+        T.step('mid', `mid = ${m}, value ${res[m]}.`);
+        const id = BT.node(nt, res[m]); if (parent == null) nt.root = id; else nt.nodes[parent][side] = id; M.newest = id;
+        T.step('new', `Create Node(${res[m]})${parent == null ? ', the new root' : ''}.`);
+        T.step('cl', `Left half [${s}..${m - 1}].`);
+        build(s, m - 1, 'left', id, 'l'); M.rng = [s, e]; M.mid = m; M.newest = id;
+        T.back('cl', `<b>Back at ${res[m]}</b>: left subtree done.`);
+        T.step('cr', `Right half [${m + 1}..${e}].`);
+        build(m + 1, e, 'right', id, 'r'); M.rng = [s, e]; M.mid = m; M.newest = id;
+        T.back('cr', `<b>Back at ${res[m]}</b>: right subtree done.`);
+        T.retn('ret', `<b>return</b> ${res[m]}.`, null, null, String(res[m]));
+        return id;
+      };
+      build(0, res.length - 1, 'build');
+      M.rng = M.mid = M.newest = null;
+      T.back('build', `The merged balanced BST is complete.`);
+      T.retn('build', `<b>return</b> its root (${nt.nodes[nt.root].v}).`);
+      T.out.push(`Merged BST (Approach 1): ${BT.inorder(nt).map(x => nt.nodes[x].v).join(' ')}`);
+      T.end(null, `Level by level: ${BT.levels(nt).map(l => l.join(' ')).join(' | ')}.`);
+    }
+  };
+
+  const ap2 = {
+    id: 'linked-lists', name: 'Approach 2: doubly linked lists', outLabel: 'Printed (cout)', base: 'main()', picTitle: 'Trees become lists, lists merge, the list becomes a tree', inputs, presets, validate,
+    code: `
+void bstToDoublyLinkedList(Node* root, Node*& head, Node*& prev) {@d_fn
+    if (root == NULL) return;@d_base
+    bstToDoublyLinkedList(root->left, head, prev);@d_l
+    if (prev == NULL) {@d_if
+        head = root;                  // first node becomes the head@d_head
+    } else {
+        prev->right = root;           // link prev → root@d_link
+        root->left = prev;            // link prev ← root
+    }
+    prev = root;@d_prev
+    bstToDoublyLinkedList(root->right, head, prev);@d_r
+}@d_end
+
+Node* mergeDoublyLinkedLists(Node* head1, Node* head2) {@g_fn
+    Node* mergedHead = NULL;
+    Node* mergedTail = NULL;
+    while (head1 != NULL && head2 != NULL) {@g_w
+        if (head1->data < head2->data) {@g_if
+            /* append head1 to the merged list */@g_a1
+            head1 = head1->right;@g_n1
+        } else {
+            /* append head2 to the merged list */@g_a2
+            head2 = head2->right;@g_n2
+        }
+    }
+    while (head1 != NULL) { /* append head1 */ head1 = head1->right; }@g_r1
+    while (head2 != NULL) { /* append head2 */ head2 = head2->right; }@g_r2
+    return mergedHead;@g_ret
+}
+
+Node* sortedDoublyLinkedListToBST(Node*& head, int n) {@fn
+    if (n <= 0 || head == NULL) {@base
+        return NULL;@rnull
+    }
+    Node* left = sortedDoublyLinkedListToBST(head, n / 2);@cl
+    Node* root = head;                // head is now the middle node@root
+    root->left = left;
+    head = head->right;               // move past it@adv
+    root->right = sortedDoublyLinkedListToBST(head, n - n / 2 - 1);@cr
+    return root;@ret
+}
+
+Node* mergeBSTsApproach2(Node* root1, Node* root2) {@top
+    Node *head1 = NULL, *prev1 = NULL;
+    bstToDoublyLinkedList(root1, head1, prev1);@t1
+    Node *head2 = NULL, *prev2 = NULL;
+    bstToDoublyLinkedList(root2, head2, prev2);@t2
+    Node* mergedHead = mergeDoublyLinkedLists(head1, head2);@merge
+    int n = 0;                        // count the nodes@count
+    for (Node* temp = mergedHead; temp != NULL; temp = temp->right) n++;
+    return sortedDoublyLinkedListToBST(mergedHead, n);@build
+}`,
+    codeNote: 'The appending blocks inside mergeDoublyLinkedLists are shortened to comments here. Each one does what your file writes out: set mergedHead on the first node, otherwise link mergedTail ⇄ node, then move mergedTail.',
+    notes: [
+      'No vectors and no new nodes: the same Node objects are relinked. left/right are reused as prev/next while they are a list, then as left/right child again in the new tree.',
+      '<code>prev</code> is passed by reference, so it always holds the node visited just before in inorder. Linking prev ⇄ root at every visit builds a sorted doubly linked list.',
+      'The rebuild works bottom-up: build the left n/2 nodes first, and by then <code>head</code> has moved to exactly the middle node, which becomes the root. Then build the rest on the right.',
+      'Time O(N + M). Extra space is only the recursion stack: O(h1 + h2) for the conversions and O(log(N + M)) for the rebuild.'
+    ],
+    draw: BT.draw,
+    run(T, { a, b }) {
+      const t1 = BT.fromInsert(a), t2 = BT.fromInsert(b), nt = BT.mk();
+      const L1 = [], L2 = [], merged = [];
+      const S = { cur1: null, cur2: null, seen1: new Set(), seen2: new Set(), h1: null, h2: null, phase: 'dll', head: null, newest: null };
+      T.pic = () => {
+        const parts = [];
+        if (S.phase == 'dll') {
+          const x1 = {}, x2 = {}; S.seen1.forEach(i => x1[i] = 'vis'); S.seen2.forEach(i => x2[i] = 'vis'); if (S.cur1 != null) x1[S.cur1] = 'cur'; if (S.cur2 != null) x2[S.cur2] = 'cur';
+          parts.push(BT.tree('BST 1 (original shape)', t1, { hl: x1 }), BT.tree('BST 2 (original shape)', t2, { hl: x2 }));
+        }
+        const lp = (L, h, name) => { const p = {}; if (L.length) p[0] = 'head'; if (h != null && h < L.length) p[h] = (p[h] ? p[h] + ', ' : '') + name; return p; };
+        const lh = (L, h) => { const o = {}; if (h != null) L.forEach((_, i) => { if (i < h) o[i] = 'dim'; }); if (h != null && h < L.length) o[h] = 'cur'; return o; };
+        parts.push(BT.list('list 1', L1, { dbl: true, ptrs: S.phase == 'merge' ? lp(L1, S.h1, 'head1') : (L1.length ? { 0: 'head1', [L1.length - 1]: (L1.length == 1 ? 'head1, ' : '') + 'prev1' } : {}), hl: S.phase == 'merge' ? lh(L1, S.h1) : {} }));
+        parts.push(BT.list('list 2', L2, { dbl: true, ptrs: S.phase == 'merge' ? lp(L2, S.h2, 'head2') : (L2.length ? { 0: 'head2', [L2.length - 1]: (L2.length == 1 ? 'head2, ' : '') + 'prev2' } : {}), hl: S.phase == 'merge' ? lh(L2, S.h2) : {} }));
+        if (S.phase != 'dll') {
+          const mp = {}, mh = {};
+          if (S.phase == 'merge' && merged.length) { mp[0] = 'mergedHead'; mp[merged.length - 1] = (merged.length == 1 ? 'mergedHead, ' : '') + 'mergedTail'; mh[merged.length - 1] = 'new'; }
+          if (S.phase == 'build') { merged.forEach((_, i) => { if (S.head != null && i < S.head) mh[i] = 'dim'; }); if (S.head != null && S.head < merged.length) { mh[S.head] = 'cur'; mp[S.head] = 'head'; } }
+          parts.push(BT.list('merged list', merged, { dbl: true, hl: mh, ptrs: mp }));
+        }
+        if (S.phase == 'build') {
+          const kids = new Set(); Object.values(nt.nodes).forEach(x => { if (x.l != null) kids.add(x.l); if (x.r != null) kids.add(x.r); });
+          const roots = Object.keys(nt.nodes).map(Number).filter(i => !kids.has(i));
+          const hl = S.newest != null ? { [S.newest]: 'new' } : {};
+          if (!roots.length) parts.push(BT.tree('New tree (nothing built yet)', nt, {}));
+          roots.forEach(r => parts.push(BT.tree(roots.length > 1 ? `Built piece (not attached yet)` : (S.done ? 'New balanced BST (same nodes, relinked)' : 'Built so far'), { nodes: nt.nodes, root: r }, { hl })));
+        }
+        return { parts };
+      };
+      T.call({ at: 'top', top: 'mergeBSTs2', title: 'mergeBSTsApproach2(root1, root2)', desc: 'main calls mergeBSTsApproach2.' });
+      const toDLL = (t, L, seen, which) => {
+        const go = (id, edge) => {
+          T.call({ at: 'd_fn', top: id == null ? 'NULL' : `dll ${t.nodes[id].v}`, edge, title: `bstToDoublyLinkedList(root=${BT.V(t, id)})`, desc: `<b>Call</b> bstToDoublyLinkedList(root = ${BT.V(t, id)}).` });
+          S['cur' + which] = id;
+          if (id == null) { T.retn('d_base', `root is NULL: <b>return</b>.`); return; }
+          const v = t.nodes[id].v;
+          T.step('d_base', `root is ${v}.`);
+          T.step('d_l', `Convert the left subtree first.`);
+          go(t.nodes[id].l, 'left'); S['cur' + which] = id;
+          T.back('d_l', `<b>Back at ${v}</b>: everything smaller is already in the list.`);
+          if (!L.length) { T.step('d_if', `prev is NULL: ${v} is the smallest value.`); L.push(v); seen.add(id); T.step('d_head', `head = ${v}.`); }
+          else { T.step('d_if', `prev is ${L[L.length - 1]}.`); L.push(v); seen.add(id); T.step('d_link', `Link ${L[L.length - 2]} ⇄ ${v}: prev->right = ${v}, root->left = ${L[L.length - 2]}.`); }
+          T.step('d_prev', `prev = ${v}.`);
+          T.step('d_r', `Convert the right subtree.`);
+          go(t.nodes[id].r, 'right'); S['cur' + which] = id;
+          T.back('d_r', `<b>Back at ${v}</b>: done.`);
+          T.retn('d_end', `<b>return</b>.`);
+        };
+        return go;
+      };
+      T.step('t1', `Turn BST 1 into a sorted doubly linked list.`);
+      toDLL(t1, L1, S.seen1, 1)(t1.root, 'tree 1'); S.cur1 = null;
+      T.back('t1', `list 1 = ${L1.join(' ⇄ ')}.`);
+      T.step('t2', `Turn BST 2 into a sorted doubly linked list.`);
+      toDLL(t2, L2, S.seen2, 2)(t2.root, 'tree 2'); S.cur2 = null;
+      T.back('t2', `list 2 = ${L2.join(' ⇄ ')}.`);
+      S.phase = 'merge'; S.h1 = 0; S.h2 = 0;
+      T.step('merge', `Merge the two sorted lists.`);
+      T.call({ at: 'g_fn', top: 'mergeDLL', edge: 'merge', title: 'mergeDoublyLinkedLists(head1, head2)', desc: `<b>Call</b> mergeDoublyLinkedLists. mergedHead = mergedTail = NULL.` });
+      while (S.h1 < L1.length && S.h2 < L2.length) {
+        T.step('g_w', `head1 = ${L1[S.h1]}, head2 = ${L2[S.h2]}: both lists have nodes.`);
+        if (L1[S.h1] < L2[S.h2]) { T.step('g_if', `${L1[S.h1]} &lt; ${L2[S.h2]}.`); merged.push(L1[S.h1]); T.step('g_a1', merged.length == 1 ? `First node: mergedHead = mergedTail = ${L1[S.h1]}.` : `Link ${merged[merged.length - 2]} ⇄ ${L1[S.h1]}; mergedTail = ${L1[S.h1]}.`); S.h1++; T.step('g_n1', `head1 moves on to ${S.h1 < L1.length ? L1[S.h1] : 'NULL'}.`); }
+        else { T.step('g_if', `${L1[S.h1]} isn’t smaller than ${L2[S.h2]}.`); merged.push(L2[S.h2]); T.step('g_a2', merged.length == 1 ? `First node: mergedHead = mergedTail = ${L2[S.h2]}.` : `Link ${merged[merged.length - 2]} ⇄ ${L2[S.h2]}; mergedTail = ${L2[S.h2]}.`); S.h2++; T.step('g_n2', `head2 moves on to ${S.h2 < L2.length ? L2[S.h2] : 'NULL'}.`); }
+      }
+      T.step('g_w', `One list ran out.`);
+      while (S.h1 < L1.length) { merged.push(L1[S.h1]); S.h1++; T.step('g_r1', `Append the leftover ${merged[merged.length - 1]} from list 1.`); }
+      while (S.h2 < L2.length) { merged.push(L2[S.h2]); S.h2++; T.step('g_r2', `Append the leftover ${merged[merged.length - 1]} from list 2.`); }
+      T.retn('g_ret', `<b>return mergedHead</b> (${merged[0]}).`, null, null, String(merged[0]));
+      S.h1 = S.h2 = null;
+      T.back('merge', `merged list = ${merged.join(' ⇄ ')}.`);
+      const n = merged.length; T.v('n', n);
+      T.step('count', `Walk the merged list and count: n = ${n}.`);
+      S.phase = 'build'; S.head = 0;
+      T.step('build', `Rebuild a balanced tree from the list, using head (passed by reference) and n = ${n}.`);
+      const build = (cnt, edge, parent, side) => {
+        T.call({ top: `n=${cnt}`, edge, title: `sortedDLLToBST(head=${S.head < merged.length ? merged[S.head] : 'NULL'}, n=${cnt})`, desc: `<b>Call</b> with n = ${cnt}. head is at ${S.head < merged.length ? merged[S.head] : 'NULL'}.` });
+        if (cnt <= 0 || S.head >= merged.length) { T.retn('rnull', `n is ${cnt}: no nodes to place. <b>return NULL</b>.`, null, null, 'NULL'); return null; }
+        T.step('base', `n = ${cnt}: build ${cnt} node${cnt > 1 ? 's' : ''} here.`);
+        T.step('cl', `First build the left subtree from the next n/2 = ${Math.floor(cnt / 2)} node${Math.floor(cnt / 2) == 1 ? '' : 's'}.`);
+        const l = build(Math.floor(cnt / 2), 'left');
+        T.back('cl', `<b>Back</b> (n = ${cnt}): left subtree = ${l == null ? 'NULL' : nt.nodes[l].v}. head has moved to ${merged[S.head]}.`);
+        const id = BT.node(nt, merged[S.head]); nt.nodes[id].l = l; S.newest = id;
+        T.step('root', `root = head = <b>${merged[S.head]}</b>, the middle node. root->left = ${l == null ? 'NULL' : nt.nodes[l].v}.`);
+        S.head++;
+        T.step('adv', `head = head->right: head moves to ${S.head < merged.length ? merged[S.head] : 'NULL'}.`);
+        const rc = cnt - Math.floor(cnt / 2) - 1;
+        T.step('cr', `Build the right subtree from the remaining ${rc} node${rc == 1 ? '' : 's'}.`);
+        const r = build(rc, 'right'); nt.nodes[id].r = r; S.newest = id;
+        T.back('cr', `<b>Back at ${nt.nodes[id].v}</b>: root->right = ${r == null ? 'NULL' : nt.nodes[r].v}.`);
+        T.retn('ret', `<b>return</b> ${nt.nodes[id].v}.`, null, null, String(nt.nodes[id].v));
+        return id;
+      };
+      nt.root = build(n, 'build'); S.newest = null; S.done = true;
+      T.back('build', `Every list node is now a tree node again.`);
+      T.retn('build', `<b>return</b> the new root (${nt.nodes[nt.root].v}).`);
+      T.out.push(`Merged BST (Approach 2): ${BT.inorder(nt).map(x => nt.nodes[x].v).join(' ')}`);
+      T.end(null, `Level by level: ${BT.levels(nt).map(l => l.join(' ')).join(' | ')}.`);
+    }
+  };
+  return { approaches: [ap1, ap2] };
+})();
+</script>
+<script>{
+  const P = window.PAGE, { esc, layout, parseArr, parseLvl, parseInt: pInt, trace, Big, ROW, NH } = RV;
+  const $ = id => document.getElementById(id);
+  const vals = {};
+  let ap = null, TR = null, lines = [], k = 0, timer = null, size = null;
+
+  const Y = d => 8 + d * ROW;
+
+  function tabs() {
+    $('tabs').innerHTML = P.approaches.map(a => `<a href="#${a.id}" class="tab" data-id="${a.id}">${esc(a.name)}</a>`).join('');
+  }
+
+  function form() {
+    const v = vals[ap.id];
+    $('inp').innerHTML = ap.inputs.map(s => `<label class="fld"><span>${esc(s.label)}</span><input id="f_${s.k}" name="${s.k}" ${s.type == 'int' ? 'inputmode="numeric"' : ''} value="${esc(v[s.k])}" autocomplete="off" spellcheck="false" class="${s.type == 'int' ? 'num' : 'wide'}"></label>`).join('')
+      + `<button type="submit" class="run">Run</button>`
+      + (ap.presets && ap.presets.length ? `<span class="pre"><span class="pl">Try</span>${ap.presets.map((p, i) => `<button type="button" class="chip" data-p="${i}">${esc(p.label)}</button>`).join('')}</span>` : '');
+    $('err').textContent = '';
+  }
+
+  function readForm() {
+    const out = {}, raw = {};
+    for (const s of ap.inputs) {
+      const str = $('f_' + s.k).value;
+      raw[s.k] = str;
+      const r = s.type == 'arr' ? parseArr(str, s) : s.type == 'lvl' ? parseLvl(str, s) : pInt(str, s);
+      if (r.err) return { err: r.err, field: s.k };
+      out[s.k] = r.val;
+    }
+    if (ap.validate) { const e = ap.validate(out); if (e) return { err: e }; }
+    return { val: out, raw };
+  }
+
+  function load(parsed) {
+    try {
+      const { T, code } = trace(ap, parsed);
+      TR = T;
+      const last = T.steps[T.steps.length - 1];
+      size = layout(T.nodes, last.nv, last.nm);
+      $('code').innerHTML = code.lines.map((l, i) => `<div class="cl"><span class="no">${i + 1}</span>${esc(l) || ' '}</div>`).join('');
+      lines = [...$('code').children];
+      $('codenote').textContent = ap.codeNote || '';
+      $('codenote').hidden = !ap.codeNote;
+      $('outT').textContent = ap.outLabel || 'Output';
+      $('notes').innerHTML = (ap.notes || []).map(n => `<li>${n}</li>`).join('');
+      $('slider').max = T.steps.length - 1;
+      $('treebox').hidden = !!ap.noTree;
+      $('picbox').hidden = !ap.draw;
+      $('picT').textContent = ap.picTitle || '';
+      $('err').textContent = '';
+      stop(); go(0);
+      return true;
+    } catch (e) {
+      if (e instanceof Big) { $('err').textContent = "That input makes too many calls to follow step by step. Try fewer numbers or a smaller target."; return false; }
+      throw e;
+    }
+  }
+
+  function pick(id) {
+    ap = P.approaches.find(a => a.id == id) || P.approaches[0];
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.id == ap.id));
+    if (!vals[ap.id]) { vals[ap.id] = {}; ap.inputs.forEach(s => vals[ap.id][s.k] = s.def); }
+    form();
+    const r = readForm();
+    if (r.err) { $('err').textContent = r.err; return; }
+    load(r.val);
+  }
+
+  function drawTree(s) {
+    const wrap = $('treewrap'), svg = $('tree');
+    const off = Math.max(16, (wrap.clientWidth - size.W) / 2), W = Math.max(size.W + 32, wrap.clientWidth);
+    svg.setAttribute('width', W); svg.setAttribute('height', size.H);
+    svg.setAttribute('viewBox', `0 0 ${W} ${size.H}`);
+    const N = TR.nodes; let h = '';
+    for (const n of N) {
+      if (n.p == null) continue;
+      const p = N[n.p], vis = s.ns[n.id];
+      const x1 = p.x + off, y1 = Y(p.d) + NH, x2 = n.x + off, y2 = Y(n.d);
+      h += `<line class="ed${vis ? '' : ' un'}${n.ghost ? ' gh' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      if (n.edge && vis) { const f = p.kids.length > 2 ? 0.78 : 0.5; h += `<text class="el" x="${x1 + (x2 - x1) * f}" y="${y1 + (y2 - y1) * f + 4}">${esc(n.edge)}</text>`; }
+    }
+    for (const n of N) {
+      const st = s.ns[n.id] || 'un', x = n.x + off - n.w / 2, y = Y(n.d), m = s.nm[n.id];
+      const bot = st == 'un' ? '' : n.bot + (s.nv[n.id] ? ' ' + s.nv[n.id] : '') + (m == 'ok' ? ' ✓' : m == 'no' ? ' ✗' : '');
+      h += `<g class="nd ${st}${m ? ' ' + m : ''}" data-id="${n.id}"><rect x="${x}" y="${y}" width="${n.w}" height="${NH}" rx="6"/>`
+        + `<text class="t1" x="${n.x + off}" y="${y + (bot ? 18 : 27)}">${st == 'un' ? '' : esc(n.top)}</text>`
+        + (bot ? `<text class="t2" x="${n.x + off}" y="${y + 35}">${esc(bot)}</text>` : '') + `</g>`;
+    }
+    if (s.ret) {
+      const c = N[s.ret[0]], p = N[s.ret[1]];
+      const x1 = c.x + off, y1 = Y(c.d) - 3, x2 = p.x + off, y2 = Y(p.d) + NH + 3;
+      const dx = x1 == x2 ? 34 : (x1 - x2) * 0.25 + (x1 > x2 ? 22 : -22);
+      const cx = (x1 + x2) / 2 + dx, cy = (y1 + y2) / 2;
+      h += `<path class="rt" d="M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}" marker-end="url(#ah)"/>`;
+      h += `<text class="rl" x="${cx + (dx > 0 ? 6 : -6)}" y="${cy + 4}" text-anchor="${dx > 0 ? 'start' : 'end'}">returns${c.rv != null ? ' ' + esc(c.rv) : ''}</text>`;
+    }
+    svg.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" class="ahp"/></marker></defs>` + h;
+    const act = s.frames.length ? N[s.frames[s.frames.length - 1].id] : null;
+    if (act) wrap.scrollLeft = act.x + off - wrap.clientWidth / 2;
+  }
+
+  function render() {
+    const s = TR.steps[k], prev = k ? TR.steps[k - 1] : null;
+    $('desc').innerHTML = s.desc;
+    $('desc').className = 'desc ' + s.kind;
+    $('cnt').textContent = `${k + 1} / ${TR.steps.length}`;
+    $('slider').value = k;
+    lines.forEach(l => l.className = 'cl');
+    s.frames.slice(0, -1).forEach(f => lines[f.line] && lines[f.line].classList.add('pz'));
+    if (s.line >= 0) lines[s.line].classList.add(s.kind == 'ret' ? 'rtl' : 'cur');
+    const fr = s.frames.slice().reverse();
+    $('stack').innerHTML = fr.map((f, i) => {
+      const vs = Object.entries(f.vars).map(([a, b]) => `<span class="var">${esc(a)} = <b>${esc(b)}</b></span>`).join('');
+      return `<div class="fr${i == 0 ? ' on' : ''}${i == 0 && s.kind == 'ret' ? ' going' : ''}"><div class="sig">${esc(f.title)}</div>${vs ? `<div class="vars">${vs}</div>` : ''}<div class="st">${i == 0 ? (s.kind == 'ret' ? 'returning, about to be popped' : 'running') : 'paused at line ' + (f.line + 1) + ', waiting'}</div></div>`;
+    }).join('') + `<div class="fr base${fr.length ? '' : ' on'}"><div class="sig">${esc(TR.base)}</div></div>`;
+    $('depth').textContent = fr.length ? `${fr.length} frame${fr.length > 1 ? 's' : ''}` : 'empty';
+    if (s.sh) {
+      $('shw').hidden = false;
+      $('shared').innerHTML = Object.entries(s.sh).map(([a, b]) => `<div class="shr"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('');
+    } else $('shw').hidden = true;
+    const grew = prev && s.out.length > prev.out.length;
+    $('out').innerHTML = s.out.length ? s.out.map((o, i) => `<span class="oc${grew && i == s.out.length - 1 ? ' new' : ''}">${esc(o)}</span>`).join('') : '<span class="empty">Nothing yet</span>';
+    if (ap.draw) $('pic').innerHTML = ap.draw(s.pic, s);
+    if (!ap.noTree) drawTree(s);
+  }
+
+  function go(n) { k = Math.max(0, Math.min(TR.steps.length - 1, n)); render(); }
+  function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; $('play').setAttribute('aria-pressed', 'false'); }
+  function play() {
+    if (timer) { stop(); return; }
+    if (k >= TR.steps.length - 1) go(0);
+    $('play').textContent = 'Pause'; $('play').setAttribute('aria-pressed', 'true');
+    timer = setInterval(() => { if (k >= TR.steps.length - 1) { stop(); return; } go(k + 1); }, +$('speed').value);
+  }
+  function nextKind(dir, kinds) {
+    for (let i = k + dir; i >= 0 && i < TR.steps.length; i += dir) if (kinds.includes(TR.steps[i].kind)) return go(i);
+    go(dir > 0 ? TR.steps.length - 1 : 0);
+  }
+
+  $('next').onclick = () => { stop(); go(k + 1); };
+  $('prev').onclick = () => { stop(); go(k - 1); };
+  $('reset').onclick = () => { stop(); go(0); };
+  $('play').onclick = play;
+  $('jret').onclick = () => { stop(); nextKind(1, ['ret']); };
+  $('speed').onchange = () => { if (timer) { stop(); play(); } };
+  $('slider').oninput = () => { stop(); go(+$('slider').value); };
+  $('inp').addEventListener('submit', e => {
+    e.preventDefault();
+    const r = readForm();
+    if (r.err) { $('err').textContent = r.err; return; }
+    if (load(r.val)) Object.assign(vals[ap.id], r.raw);
+  });
+  $('inp').addEventListener('input', () => { $('err').textContent = ''; });
+  $('inp').addEventListener('click', e => {
+    const b = e.target.closest('[data-p]'); if (!b) return;
+    const p = ap.presets[+b.dataset.p];
+    for (const key in p.vals) $('f_' + key).value = p.vals[key];
+    $('inp').requestSubmit();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,select,textarea')) return;
+    if (e.key == 'ArrowRight') { stop(); go(k + 1); e.preventDefault(); }
+    else if (e.key == 'ArrowLeft') { stop(); go(k - 1); e.preventDefault(); }
+    else if (e.key == ' ' && !e.target.closest('button')) { play(); e.preventDefault(); }
+  });
+  window.addEventListener('hashchange', () => pick(location.hash.slice(1)));
+  const ro = new ResizeObserver(() => { if (TR && !ap.noTree) drawTree(TR.steps[k]); });
+  ro.observe($('treewrap'));
+
+  tabs();
+  pick(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
